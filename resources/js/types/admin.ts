@@ -1,4 +1,5 @@
 import type {
+    ArticleLayout,
     DeliveryMethod,
     FulfillmentStatus,
     PaymentStatus,
@@ -19,6 +20,21 @@ export interface AdminDashboardMetrics {
     active_products: number;
     total_products: number;
     failed_automations: number;
+    published_articles: number;
+    draft_articles: number;
+    total_articles: number;
+}
+
+export interface AdminRecentArticle {
+    id: number;
+    title: string;
+    slug: string;
+    category: string;
+    cover_image_url: string | null;
+    layout: ArticleLayout;
+    is_published: boolean;
+    published_at: string | null;
+    created_at: string | null;
 }
 
 export interface AdminRecentOrder {
@@ -36,6 +52,7 @@ export interface AdminRecentOrder {
 export interface AdminDashboardProps {
     metrics: AdminDashboardMetrics;
     recentOrders: AdminRecentOrder[];
+    recentArticles: AdminRecentArticle[];
 }
 
 export interface AdminProductItem extends ProductItem {
@@ -46,6 +63,10 @@ export interface AdminProductItem extends ProductItem {
 
 export interface AdminProductsIndexProps {
     products: AdminProductItem[];
+}
+
+export interface AdminProductEditProps {
+    product: AdminProductItem;
 }
 
 export interface AdminOrderItem {
@@ -111,4 +132,29 @@ export interface AdminAutomationLogMetrics {
 export interface AdminAutomationLogsIndexProps {
     logs: AdminAutomationLogItem[];
     metrics: AdminAutomationLogMetrics;
+}
+
+export interface AdminArticleItem {
+    id: number;
+    title: string;
+    slug: string;
+    category: string;
+    excerpt: string;
+    content: string;
+    cover_image: string | null;
+    cover_image_url: string | null;
+    is_local_cover_image: boolean;
+    layout: ArticleLayout;
+    is_published: boolean;
+    published_at: string | null;
+    created_at: string | null;
+    updated_at: string | null;
+}
+
+export interface AdminArticlesIndexProps {
+    articles: AdminArticleItem[];
+}
+
+export interface AdminArticleEditProps {
+    article: AdminArticleItem;
 }

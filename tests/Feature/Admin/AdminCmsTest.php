@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Article;
 use App\Models\AutomationLog;
 use App\Models\Order;
 use App\Models\Product;
@@ -100,6 +101,21 @@ test('admin dashboard renders aggregate metrics and 5 most recent orders', funct
         'status' => 'success',
     ]);
 
+    foreach (range(1, 4) as $index) {
+        $isPublished = $index <= 3;
+
+        Article::query()->create([
+            'title' => "Panduan Travel {$index}",
+            'slug' => "panduan-travel-{$index}",
+            'category' => 'Panduan Travel',
+            'excerpt' => "Ringkasan artikel panduan travel {$index}.",
+            'content' => "Konten lengkap panduan travel {$index} untuk pengujian dashboard admin.",
+            'layout' => Article::LAYOUT_HERO_TOP,
+            'is_published' => $isPublished,
+            'published_at' => $isPublished ? now()->subDays($index) : null,
+        ]);
+    }
+
     $this->actingAs($admin)
         ->get(route('admin.dashboard'))
         ->assertOk()
@@ -112,8 +128,13 @@ test('admin dashboard renders aggregate metrics and 5 most recent orders', funct
             ->where('metrics.active_products', 1)
             ->where('metrics.total_products', 2)
             ->where('metrics.failed_automations', 1)
+            ->where('metrics.published_articles', 3)
+            ->where('metrics.draft_articles', 1)
+            ->where('metrics.total_articles', 4)
             ->has('recentOrders', 5)
             ->where('recentOrders.0.order_code', 'JM-20261208-TST006')
+            ->has('recentArticles', 3)
+            ->where('recentArticles.0.slug', 'panduan-travel-4')
         );
 });
 

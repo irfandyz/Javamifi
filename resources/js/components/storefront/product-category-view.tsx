@@ -290,231 +290,236 @@ export function ProductCategoryView({
             {/* Filter Bar & Product Grid */}
             <section
                 id="daftar-paket"
-                className="scroll-mt-20 bg-slate-50/80 pt-12 pb-14 sm:pt-14 sm:pb-16 lg:pt-16"
+                className="scroll-mt-20 overflow-x-clip bg-slate-50/80 pt-12 pb-14 sm:pt-14 sm:pb-16 lg:pt-16"
             >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                        <div>
-                            <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
-                                Daftar Paket Aktif
-                            </p>
-                            <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-                                {catalogTitle}
-                            </h2>
-                            <p className="mt-1.5 text-sm leading-relaxed text-slate-600 sm:text-base">
-                                {catalogDescription}
-                            </p>
-                        </div>
+                    <Reveal variant="up" delayMs={0}>
+                        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                            <div>
+                                <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
+                                    Daftar Paket Aktif
+                                </p>
+                                <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                                    {catalogTitle}
+                                </h2>
+                                <p className="mt-1.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+                                    {catalogDescription}
+                                </p>
+                            </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-                            <p className="text-sm font-medium text-slate-500 tabular-nums">
-                                Menampilkan{' '}
-                                <span className="font-semibold text-slate-900">
-                                    {filteredProducts.length}
-                                </span>{' '}
-                                dari{' '}
-                                <span className="font-semibold text-slate-900">
-                                    {products.length}
-                                </span>{' '}
-                                paket
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                                <p className="text-sm font-medium text-slate-500 tabular-nums">
+                                    Menampilkan{' '}
+                                    <span className="font-semibold text-slate-900">
+                                        {filteredProducts.length}
+                                    </span>{' '}
+                                    dari{' '}
+                                    <span className="font-semibold text-slate-900">
+                                        {products.length}
+                                    </span>{' '}
+                                    paket
+                                </p>
 
-                            <div
-                                role="group"
-                                aria-label="Mode tampilan katalog"
-                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs"
-                            >
-                                <button
-                                    type="button"
-                                    onClick={() => setViewMode('carousel')}
-                                    aria-pressed={viewMode === 'carousel'}
-                                    className={cn(
-                                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 focus-visible:outline-none',
-                                        viewMode === 'carousel'
-                                            ? 'bg-[#0C1E35] text-white shadow-xs'
-                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
-                                    )}
+                                <div
+                                    role="group"
+                                    aria-label="Mode tampilan katalog"
+                                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs"
                                 >
-                                    <GalleryHorizontalEnd
-                                        className="h-4 w-4"
-                                        aria-hidden="true"
-                                    />
-                                    <span>Slide</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setViewMode('grid')}
-                                    aria-pressed={viewMode === 'grid'}
-                                    className={cn(
-                                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 focus-visible:outline-none',
-                                        viewMode === 'grid'
-                                            ? 'bg-[#0C1E35] text-white shadow-xs'
-                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
-                                    )}
-                                >
-                                    <LayoutGrid
-                                        className="h-4 w-4"
-                                        aria-hidden="true"
-                                    />
-                                    <span>Grid</span>
-                                </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewMode('carousel')}
+                                        aria-pressed={viewMode === 'carousel'}
+                                        className={cn(
+                                            'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 focus-visible:outline-none',
+                                            viewMode === 'carousel'
+                                                ? 'bg-[#0C1E35] text-white shadow-xs'
+                                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                                        )}
+                                    >
+                                        <GalleryHorizontalEnd
+                                            className="h-4 w-4"
+                                            aria-hidden="true"
+                                        />
+                                        <span>Slide</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewMode('grid')}
+                                        aria-pressed={viewMode === 'grid'}
+                                        className={cn(
+                                            'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 focus-visible:outline-none',
+                                            viewMode === 'grid'
+                                                ? 'bg-[#0C1E35] text-white shadow-xs'
+                                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                                        )}
+                                    >
+                                        <LayoutGrid
+                                            className="h-4 w-4"
+                                            aria-hidden="true"
+                                        />
+                                        <span>Grid</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    </Reveal>
 
                     {/* Unified Travel Command Bar */}
-                    <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-2 shadow-md shadow-slate-900/5">
-                        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-                            {/* 1. Segmented Tier Control (Kiri) */}
-                            <div
-                                role="group"
-                                aria-label="Filter Kelas Paket"
-                                className="inline-flex shrink-0 flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1"
-                            >
-                                <button
-                                    type="button"
-                                    onClick={() => setTierFilter('all')}
-                                    aria-pressed={tierFilter === 'all'}
-                                    className={cn(
-                                        'rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 focus-visible:outline-none active:scale-[0.98]',
-                                        tierFilter === 'all'
-                                            ? 'bg-[#0C1E35] text-white shadow-xs'
-                                            : 'text-slate-700 hover:bg-white/70 hover:text-slate-900',
-                                    )}
+                    <Reveal variant="up" delayMs={70}>
+                        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-2 shadow-md shadow-slate-900/5">
+                            <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                                {/* 1. Segmented Tier Control (Kiri) */}
+                                <div
+                                    role="group"
+                                    aria-label="Filter Kelas Paket"
+                                    className="inline-flex shrink-0 flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1"
                                 >
-                                    Semua
-                                </button>
-
-                                {tierOptions.map((tier) => (
                                     <button
-                                        key={tier}
                                         type="button"
-                                        onClick={() => setTierFilter(tier)}
-                                        aria-pressed={tierFilter === tier}
+                                        onClick={() => setTierFilter('all')}
+                                        aria-pressed={tierFilter === 'all'}
                                         className={cn(
                                             'rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 focus-visible:outline-none active:scale-[0.98]',
-                                            tierFilter === tier
+                                            tierFilter === 'all'
                                                 ? 'bg-[#0C1E35] text-white shadow-xs'
                                                 : 'text-slate-700 hover:bg-white/70 hover:text-slate-900',
                                         )}
                                     >
-                                        {tier}
+                                        Semua
                                     </button>
-                                ))}
-                            </div>
 
-                            {/* 2. Divider Vertikal Halus (Desktop) */}
-                            <div
-                                aria-hidden="true"
-                                className="hidden h-7 w-px shrink-0 bg-slate-200 lg:block"
-                            />
-
-                            {/* 3. Integrated Search Input (Tengah) */}
-                            <div className="relative min-w-0 flex-1">
-                                <Search
-                                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                    aria-hidden="true"
-                                />
-                                <label
-                                    htmlFor="category-search-input"
-                                    className="sr-only"
-                                >
-                                    Cari paket, negara, atau operator
-                                </label>
-                                <input
-                                    id="category-search-input"
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(e) =>
-                                        setSearchQuery(e.target.value)
-                                    }
-                                    placeholder="Cari negara tujuan, kelas paket, atau operator..."
-                                    className="h-10 w-full rounded-xl bg-transparent pr-8 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-                                />
-                                {searchQuery !== '' && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setSearchQuery('')}
-                                        aria-label="Hapus kata kunci pencarian"
-                                        className="absolute top-1/2 right-2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:outline-none"
-                                    >
-                                        <X
-                                            className="h-4 w-4"
-                                            aria-hidden="true"
-                                        />
-                                    </button>
-                                )}
-                            </div>
-
-                            {/* 4. 2 Compact Selector Pills (Kanan) */}
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
-                                {/* Selector Destinasi */}
-                                <div className="relative flex-1 rounded-xl border border-slate-200 bg-slate-50 transition-colors focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 hover:border-sky-300 sm:flex-initial">
-                                    <MapPin
-                                        className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-sky-700"
-                                        aria-hidden="true"
-                                    />
-                                    <select
-                                        aria-label="Pilih destinasi"
-                                        value={countryFilter}
-                                        onChange={(e) =>
-                                            setCountryFilter(e.target.value)
-                                        }
-                                        className="h-10 w-full cursor-pointer appearance-none rounded-xl bg-transparent pr-8 pl-9 text-xs font-semibold text-slate-800 tabular-nums focus:outline-none"
-                                    >
-                                        <option value="all">
-                                            Semua Destinasi
-                                        </option>
-                                        {countryOptions.map(
-                                            ({ country, count }) => (
-                                                <option
-                                                    key={country}
-                                                    value={country}
-                                                >
-                                                    {country} ({count})
-                                                </option>
-                                            ),
-                                        )}
-                                    </select>
-                                    <ChevronDown
-                                        className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-slate-500"
-                                        aria-hidden="true"
-                                    />
+                                    {tierOptions.map((tier) => (
+                                        <button
+                                            key={tier}
+                                            type="button"
+                                            onClick={() => setTierFilter(tier)}
+                                            aria-pressed={tierFilter === tier}
+                                            className={cn(
+                                                'rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 focus-visible:outline-none active:scale-[0.98]',
+                                                tierFilter === tier
+                                                    ? 'bg-[#0C1E35] text-white shadow-xs'
+                                                    : 'text-slate-700 hover:bg-white/70 hover:text-slate-900',
+                                            )}
+                                        >
+                                            {tier}
+                                        </button>
+                                    ))}
                                 </div>
 
-                                {/* Selector Cakupan Wilayah */}
-                                <div className="relative flex-1 rounded-xl border border-slate-200 bg-slate-50 transition-colors focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 hover:border-sky-300 sm:flex-initial">
-                                    <Globe
-                                        className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-sky-700"
+                                {/* 2. Divider Vertikal Halus (Desktop) */}
+                                <div
+                                    aria-hidden="true"
+                                    className="hidden h-7 w-px shrink-0 bg-slate-200 lg:block"
+                                />
+
+                                {/* 3. Integrated Search Input (Tengah) */}
+                                <div className="relative min-w-0 flex-1">
+                                    <Search
+                                        className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
                                         aria-hidden="true"
                                     />
-                                    <select
-                                        aria-label="Pilih cakupan wilayah"
-                                        value={regionScope}
-                                        onChange={(e) =>
-                                            setRegionScope(
-                                                e.target.value as RegionFilter,
-                                            )
-                                        }
-                                        className="h-10 w-full cursor-pointer appearance-none rounded-xl bg-transparent pr-8 pl-9 text-xs font-semibold text-slate-800 focus:outline-none"
+                                    <label
+                                        htmlFor="category-search-input"
+                                        className="sr-only"
                                     >
-                                        {REGION_OPTIONS.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <ChevronDown
-                                        className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-slate-500"
-                                        aria-hidden="true"
+                                        Cari paket, negara, atau operator
+                                    </label>
+                                    <input
+                                        id="category-search-input"
+                                        type="text"
+                                        value={searchQuery}
+                                        onChange={(e) =>
+                                            setSearchQuery(e.target.value)
+                                        }
+                                        placeholder="Cari negara tujuan, kelas paket, atau operator..."
+                                        className="h-10 w-full rounded-xl bg-transparent pr-8 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                                     />
+                                    {searchQuery !== '' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchQuery('')}
+                                            aria-label="Hapus kata kunci pencarian"
+                                            className="absolute top-1/2 right-2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:outline-none"
+                                        >
+                                            <X
+                                                className="h-4 w-4"
+                                                aria-hidden="true"
+                                            />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* 4. 2 Compact Selector Pills (Kanan) */}
+                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
+                                    {/* Selector Destinasi */}
+                                    <div className="relative flex-1 rounded-xl border border-slate-200 bg-slate-50 transition-colors focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 hover:border-sky-300 sm:flex-initial">
+                                        <MapPin
+                                            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-sky-700"
+                                            aria-hidden="true"
+                                        />
+                                        <select
+                                            aria-label="Pilih destinasi"
+                                            value={countryFilter}
+                                            onChange={(e) =>
+                                                setCountryFilter(e.target.value)
+                                            }
+                                            className="h-10 w-full cursor-pointer appearance-none rounded-xl bg-transparent pr-8 pl-9 text-xs font-semibold text-slate-800 tabular-nums focus:outline-none"
+                                        >
+                                            <option value="all">
+                                                Semua Destinasi
+                                            </option>
+                                            {countryOptions.map(
+                                                ({ country, count }) => (
+                                                    <option
+                                                        key={country}
+                                                        value={country}
+                                                    >
+                                                        {country} ({count})
+                                                    </option>
+                                                ),
+                                            )}
+                                        </select>
+                                        <ChevronDown
+                                            className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-slate-500"
+                                            aria-hidden="true"
+                                        />
+                                    </div>
+
+                                    {/* Selector Cakupan Wilayah */}
+                                    <div className="relative flex-1 rounded-xl border border-slate-200 bg-slate-50 transition-colors focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 hover:border-sky-300 sm:flex-initial">
+                                        <Globe
+                                            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-sky-700"
+                                            aria-hidden="true"
+                                        />
+                                        <select
+                                            aria-label="Pilih cakupan wilayah"
+                                            value={regionScope}
+                                            onChange={(e) =>
+                                                setRegionScope(
+                                                    e.target
+                                                        .value as RegionFilter,
+                                                )
+                                            }
+                                            className="h-10 w-full cursor-pointer appearance-none rounded-xl bg-transparent pr-8 pl-9 text-xs font-semibold text-slate-800 focus:outline-none"
+                                        >
+                                            {REGION_OPTIONS.map((option) => (
+                                                <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown
+                                            className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-slate-500"
+                                            aria-hidden="true"
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </Reveal>
 
                     {/* Active Filter Summary Strip */}
                     {hasActiveFilters && (
@@ -635,15 +640,16 @@ export function ProductCategoryView({
                             </button>
                         </div>
                     ) : viewMode === 'carousel' ? (
-                        <div className="mt-6">
+                        <Reveal variant="up" delayMs={100} className="mt-6">
                             <ProductCarousel products={filteredProducts} />
-                        </div>
+                        </Reveal>
                     ) : (
                         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                             {filteredProducts.map((product, index) => (
                                 <Reveal
                                     key={product.id}
-                                    delayMs={Math.min(index * 60, 240)}
+                                    variant="up"
+                                    delayMs={Math.min((index % 3) * 70, 140)}
                                     className="h-full"
                                 >
                                     <ProductCard product={product} />
@@ -655,364 +661,428 @@ export function ProductCategoryView({
             </section>
 
             {/* Category-Specific Operational & Activation Guide */}
-            <section className="border-t border-slate-200 bg-slate-50 py-14 sm:py-16">
+            <section className="overflow-x-clip border-t border-slate-200 bg-slate-50 py-14 sm:py-16">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     {isPocketWifi ? (
                         <>
-                            <div className="max-w-2xl">
-                                <div className="inline-flex items-center gap-3">
-                                    <span
-                                        aria-hidden="true"
-                                        className="h-px w-8 bg-amber-400"
-                                    />
-                                    <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
-                                        Panduan Logistik &amp; Deposit
+                            <Reveal variant="up" delayMs={0}>
+                                <div className="max-w-2xl">
+                                    <div className="inline-flex items-center gap-3">
+                                        <span
+                                            aria-hidden="true"
+                                            className="h-px w-8 bg-amber-400"
+                                        />
+                                        <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
+                                            Panduan Logistik &amp; Deposit
+                                        </p>
+                                    </div>
+                                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                                        Pengambilan Mudah &amp; Deposit
+                                        Transparan
+                                    </h2>
+                                    <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                                        Setiap penyewaan Pocket WiFi didukung
+                                        proses serah terima fleksibel dan
+                                        pengembalian deposit penuh setelah
+                                        perjalanan selesai.
                                     </p>
                                 </div>
-                                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-                                    Pengambilan Mudah &amp; Deposit Transparan
-                                </h2>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-                                    Setiap penyewaan Pocket WiFi didukung proses
-                                    serah terima fleksibel dan pengembalian
-                                    deposit penuh setelah perjalanan selesai.
-                                </p>
-                            </div>
+                            </Reveal>
 
                             <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-                                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                                        <Building2
-                                            className="h-5 w-5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3 className="mt-4 text-lg font-semibold text-slate-900">
-                                        Airport Pickup 24 Jam
-                                    </h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                                        Ambil langsung perangkat Anda di booth
-                                        resmi JavaMifi Bandara Soekarno-Hatta
-                                        (Terminal 2 &amp; Terminal 3
-                                        Keberangkatan Internasional) kapan saja,
-                                        24 jam setiap hari.
-                                    </p>
-                                </div>
-
-                                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                                        <Truck
-                                            className="h-5 w-5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3 className="mt-4 text-lg font-semibold text-slate-900">
-                                        Kurir H-1 ke Alamat Anda
-                                    </h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                                        Pilih metode Home Delivery saat checkout
-                                        agar modem dikirim ke rumah atau kantor
-                                        Anda pada H-1 sebelum jadwal
-                                        keberangkatan.
-                                    </p>
-                                </div>
-
-                                <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-6 shadow-xs">
-                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-                                        <ShieldCheck
-                                            className="h-5 w-5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3 className="mt-4 text-lg font-semibold text-slate-900 tabular-nums">
-                                        Deposit Refundable Rp 500.000
-                                    </h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                                        Dikenakan deposit flat{' '}
-                                        <span className="font-semibold tabular-nums">
-                                            Rp 500.000
-                                        </span>{' '}
-                                        saat pemesanan. Dana dikembalikan penuh
-                                        setelah perangkat dikembalikan via booth
-                                        bandara, kurir, atau gerai mitra.
-                                    </p>
-                                </div>
-                            </div>
-                        </>
-                    ) : isEsim ? (
-                        <>
-                            <div className="max-w-2xl">
-                                <div className="inline-flex items-center gap-3">
-                                    <span
-                                        aria-hidden="true"
-                                        className="h-px w-8 bg-amber-400"
-                                    />
-                                    <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
-                                        Panduan Perangkat &amp; Aktivasi
-                                    </p>
-                                </div>
-                                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-                                    Siap Online dalam Hitungan Menit
-                                </h2>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-                                    Pastikan smartphone Anda mendukung eSIM,
-                                    lalu aktifkan paket perjalanan Anda melalui
-                                    3 langkah ringkas berikut.
-                                </p>
-                            </div>
-
-                            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-                                <div className="rounded-2xl border border-sky-200 bg-white p-6 shadow-xs lg:col-span-5">
-                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-700 text-white">
-                                        <Smartphone
-                                            className="h-5 w-5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3 className="mt-4 text-lg font-semibold text-slate-900">
-                                        Cek Kompatibilitas eSIM
-                                    </h3>
-                                    <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-slate-600">
-                                        <li className="flex items-start gap-2.5">
-                                            <CheckCircle2
-                                                className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
-                                                aria-hidden="true"
-                                            />
-                                            <span>
-                                                Tekan{' '}
-                                                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-900">
-                                                    *#06#
-                                                </code>{' '}
-                                                di ponsel Anda—jika muncul nomor{' '}
-                                                <strong>EID</strong>, perangkat
-                                                mendukung eSIM.
-                                            </span>
-                                        </li>
-                                        <li className="flex items-start gap-2.5">
-                                            <CheckCircle2
-                                                className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
-                                                aria-hidden="true"
-                                            />
-                                            <span>
-                                                Pastikan smartphone tidak
-                                                terkunci oleh operator tertentu
-                                                (<em>carrier-unlocked</em>).
-                                            </span>
-                                        </li>
-                                        <li className="flex items-start gap-2.5">
-                                            <CheckCircle2
-                                                className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
-                                                aria-hidden="true"
-                                            />
-                                            <span>
-                                                Mendukung iPhone XS/XR ke atas
-                                                serta perangkat flagship Android
-                                                modern.
-                                            </span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
-                                    <div className="flex items-center gap-3">
+                                <Reveal
+                                    variant="up"
+                                    delayMs={0}
+                                    className="h-full"
+                                >
+                                    <div className="h-full rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
                                         <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                                            <QrCode
+                                            <Building2
                                                 className="h-5 w-5"
                                                 aria-hidden="true"
                                             />
                                         </span>
-                                        <h3 className="text-lg font-semibold text-slate-900">
-                                            3 Langkah Aktivasi QR Instan
+                                        <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                                            Airport Pickup 24 Jam
                                         </h3>
+                                        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                                            Ambil langsung perangkat Anda di
+                                            booth resmi JavaMifi Bandara
+                                            Soekarno-Hatta (Terminal 2 &amp;
+                                            Terminal 3 Keberangkatan
+                                            Internasional) kapan saja, 24 jam
+                                            setiap hari.
+                                        </p>
                                     </div>
+                                </Reveal>
 
-                                    <ol className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                        <li className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-700 font-mono text-xs font-semibold text-white tabular-nums">
-                                                1
-                                            </span>
-                                            <p className="mt-3 text-sm font-semibold text-slate-900">
-                                                Terima Kode QR
-                                            </p>
-                                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                                                Kode QR &amp; LPA dikirim
-                                                otomatis ke email dan halaman
-                                                status setelah bayar.
-                                            </p>
-                                        </li>
-                                        <li className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-700 font-mono text-xs font-semibold text-white tabular-nums">
-                                                2
-                                            </span>
-                                            <p className="mt-3 text-sm font-semibold text-slate-900">
-                                                Pindai di Pengaturan
-                                            </p>
-                                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                                                Buka Pengaturan &gt; Seluler
-                                                &gt; Tambah eSIM, lalu pindai QR
-                                                atau tempel kode LPA.
-                                            </p>
-                                        </li>
-                                        <li className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-700 font-mono text-xs font-semibold text-white tabular-nums">
-                                                3
-                                            </span>
-                                            <p className="mt-3 text-sm font-semibold text-slate-900">
-                                                Nyalakan Roaming
-                                            </p>
-                                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                                                Aktifkan Data Roaming pada
-                                                profil eSIM saat mendarat untuk
-                                                langsung terhubung.
-                                            </p>
-                                        </li>
-                                    </ol>
+                                <Reveal
+                                    variant="up"
+                                    delayMs={90}
+                                    className="h-full"
+                                >
+                                    <div className="h-full rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                            <Truck
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                                            Kurir H-1 ke Alamat Anda
+                                        </h3>
+                                        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                                            Pilih metode Home Delivery saat
+                                            checkout agar modem dikirim ke rumah
+                                            atau kantor Anda pada H-1 sebelum
+                                            jadwal keberangkatan.
+                                        </p>
+                                    </div>
+                                </Reveal>
+
+                                <Reveal
+                                    variant="up"
+                                    delayMs={180}
+                                    className="h-full"
+                                >
+                                    <div className="h-full rounded-2xl border border-amber-200 bg-amber-50/60 p-6 shadow-xs">
+                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                                            <ShieldCheck
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <h3 className="mt-4 text-lg font-semibold text-slate-900 tabular-nums">
+                                            Deposit Refundable Rp 500.000
+                                        </h3>
+                                        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                                            Dikenakan deposit flat{' '}
+                                            <span className="font-semibold tabular-nums">
+                                                Rp 500.000
+                                            </span>{' '}
+                                            saat pemesanan. Dana dikembalikan
+                                            penuh setelah perangkat dikembalikan
+                                            via booth bandara, kurir, atau gerai
+                                            mitra.
+                                        </p>
+                                    </div>
+                                </Reveal>
+                            </div>
+                        </>
+                    ) : isEsim ? (
+                        <>
+                            <Reveal variant="up" delayMs={0}>
+                                <div className="max-w-2xl">
+                                    <div className="inline-flex items-center gap-3">
+                                        <span
+                                            aria-hidden="true"
+                                            className="h-px w-8 bg-amber-400"
+                                        />
+                                        <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
+                                            Panduan Perangkat &amp; Aktivasi
+                                        </p>
+                                    </div>
+                                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                                        Siap Online dalam Hitungan Menit
+                                    </h2>
+                                    <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                                        Pastikan smartphone Anda mendukung eSIM,
+                                        lalu aktifkan paket perjalanan Anda
+                                        melalui 3 langkah ringkas berikut.
+                                    </p>
                                 </div>
+                            </Reveal>
+
+                            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+                                <Reveal
+                                    variant="up"
+                                    delayMs={0}
+                                    className="h-full lg:col-span-5"
+                                >
+                                    <div className="h-full rounded-2xl border border-sky-200 bg-white p-6 shadow-xs">
+                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-700 text-white">
+                                            <Smartphone
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                                            Cek Kompatibilitas eSIM
+                                        </h3>
+                                        <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-slate-600">
+                                            <li className="flex items-start gap-2.5">
+                                                <CheckCircle2
+                                                    className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    Tekan{' '}
+                                                    <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-900">
+                                                        *#06#
+                                                    </code>{' '}
+                                                    di ponsel Anda—jika muncul
+                                                    nomor <strong>EID</strong>,
+                                                    perangkat mendukung eSIM.
+                                                </span>
+                                            </li>
+                                            <li className="flex items-start gap-2.5">
+                                                <CheckCircle2
+                                                    className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    Pastikan smartphone tidak
+                                                    terkunci oleh operator
+                                                    tertentu (
+                                                    <em>carrier-unlocked</em>).
+                                                </span>
+                                            </li>
+                                            <li className="flex items-start gap-2.5">
+                                                <CheckCircle2
+                                                    className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    Mendukung iPhone XS/XR ke
+                                                    atas serta perangkat
+                                                    flagship Android modern.
+                                                </span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </Reveal>
+
+                                <Reveal
+                                    variant="up"
+                                    delayMs={90}
+                                    className="h-full lg:col-span-7"
+                                >
+                                    <div className="h-full rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                                        <div className="flex items-center gap-3">
+                                            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                                <QrCode
+                                                    className="h-5 w-5"
+                                                    aria-hidden="true"
+                                                />
+                                            </span>
+                                            <h3 className="text-lg font-semibold text-slate-900">
+                                                3 Langkah Aktivasi QR Instan
+                                            </h3>
+                                        </div>
+
+                                        <ol className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                            <li className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-700 font-mono text-xs font-semibold text-white tabular-nums">
+                                                    1
+                                                </span>
+                                                <p className="mt-3 text-sm font-semibold text-slate-900">
+                                                    Terima Kode QR
+                                                </p>
+                                                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                                    Kode QR &amp; LPA dikirim
+                                                    otomatis ke email dan
+                                                    halaman status setelah
+                                                    bayar.
+                                                </p>
+                                            </li>
+                                            <li className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-700 font-mono text-xs font-semibold text-white tabular-nums">
+                                                    2
+                                                </span>
+                                                <p className="mt-3 text-sm font-semibold text-slate-900">
+                                                    Pindai di Pengaturan
+                                                </p>
+                                                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                                    Buka Pengaturan &gt; Seluler
+                                                    &gt; Tambah eSIM, lalu
+                                                    pindai QR atau tempel kode
+                                                    LPA.
+                                                </p>
+                                            </li>
+                                            <li className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-700 font-mono text-xs font-semibold text-white tabular-nums">
+                                                    3
+                                                </span>
+                                                <p className="mt-3 text-sm font-semibold text-slate-900">
+                                                    Nyalakan Roaming
+                                                </p>
+                                                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                                    Aktifkan Data Roaming pada
+                                                    profil eSIM saat mendarat
+                                                    untuk langsung terhubung.
+                                                </p>
+                                            </li>
+                                        </ol>
+                                    </div>
+                                </Reveal>
                             </div>
                         </>
                     ) : (
                         <>
-                            <div className="max-w-2xl">
-                                <div className="inline-flex items-center gap-3">
-                                    <span
-                                        aria-hidden="true"
-                                        className="h-px w-8 bg-amber-400"
-                                    />
-                                    <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
-                                        Panduan Pengiriman &amp; Pemasangan
+                            <Reveal variant="up" delayMs={0}>
+                                <div className="max-w-2xl">
+                                    <div className="inline-flex items-center gap-3">
+                                        <span
+                                            aria-hidden="true"
+                                            className="h-px w-8 bg-amber-400"
+                                        />
+                                        <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
+                                            Panduan Pengiriman &amp; Pemasangan
+                                        </p>
+                                    </div>
+                                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                                        Kartu Fisik Prabayar Tanpa Deposit &amp;
+                                        Tanpa Return
+                                    </h2>
+                                    <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                                        JavaSIM hadir dengan skema beli putus
+                                        untuk ponsel non-eSIM. Pilih pengambilan
+                                        bandara atau kurir H-1, lalu pasang
+                                        kartu saat tiba di negara tujuan.
                                     </p>
                                 </div>
-                                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-                                    Kartu Fisik Prabayar Tanpa Deposit &amp;
-                                    Tanpa Return
-                                </h2>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-                                    JavaSIM hadir dengan skema beli putus untuk
-                                    ponsel non-eSIM. Pilih pengambilan bandara
-                                    atau kurir H-1, lalu pasang kartu saat tiba
-                                    di negara tujuan.
-                                </p>
-                            </div>
+                            </Reveal>
 
                             <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-                                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                                        <Building2
-                                            className="h-5 w-5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3 className="mt-4 text-lg font-semibold text-slate-900">
-                                        Airport Pickup 24 Jam
-                                    </h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                                        Ambil kartu fisik JavaSIM Anda di booth
-                                        resmi JavaMifi Bandara Soekarno-Hatta
-                                        (Terminal 2 &amp; Terminal 3) sebelum
-                                        penerbangan Anda.
-                                    </p>
-                                </div>
+                                <Reveal
+                                    variant="up"
+                                    delayMs={0}
+                                    className="h-full"
+                                >
+                                    <div className="h-full rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                            <Building2
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                                            Airport Pickup 24 Jam
+                                        </h3>
+                                        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                                            Ambil kartu fisik JavaSIM Anda di
+                                            booth resmi JavaMifi Bandara
+                                            Soekarno-Hatta (Terminal 2 &amp;
+                                            Terminal 3) sebelum penerbangan
+                                            Anda.
+                                        </p>
+                                    </div>
+                                </Reveal>
 
-                                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                                        <Truck
-                                            className="h-5 w-5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3 className="mt-4 text-lg font-semibold text-slate-900">
-                                        Home Delivery Kurir H-1
-                                    </h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                                        Pilih metode Home Delivery saat checkout
-                                        agar kartu Triple-Cut SIM dikirim ke
-                                        alamat rumah atau kantor Anda sebelum
-                                        berangkat.
-                                    </p>
-                                </div>
+                                <Reveal
+                                    variant="up"
+                                    delayMs={90}
+                                    className="h-full"
+                                >
+                                    <div className="h-full rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                            <Truck
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                                            Home Delivery Kurir H-1
+                                        </h3>
+                                        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                                            Pilih metode Home Delivery saat
+                                            checkout agar kartu Triple-Cut SIM
+                                            dikirim ke alamat rumah atau kantor
+                                            Anda sebelum berangkat.
+                                        </p>
+                                    </div>
+                                </Reveal>
 
-                                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-6 shadow-xs">
-                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-700 text-white">
-                                        <Cpu
-                                            className="h-5 w-5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3 className="mt-4 text-lg font-semibold text-slate-900">
-                                        Beli Putus &amp; Tanpa Return
-                                    </h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                                        Bebas biaya deposit dan tidak perlu
-                                        mengembalikan kartu setelah pulang.
-                                        Cukup pasang di slot SIM ponsel saat
-                                        mendarat dan aktifkan Data Roaming.
-                                    </p>
-                                </div>
+                                <Reveal
+                                    variant="up"
+                                    delayMs={180}
+                                    className="h-full"
+                                >
+                                    <div className="h-full rounded-2xl border border-sky-200 bg-sky-50/70 p-6 shadow-xs">
+                                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-700 text-white">
+                                            <Cpu
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                                            Beli Putus &amp; Tanpa Return
+                                        </h3>
+                                        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                                            Bebas biaya deposit dan tidak perlu
+                                            mengembalikan kartu setelah pulang.
+                                            Cukup pasang di slot SIM ponsel saat
+                                            mendarat dan aktifkan Data Roaming.
+                                        </p>
+                                    </div>
+                                </Reveal>
                             </div>
                         </>
                     )}
 
                     {/* Cross-Navigation Banner */}
-                    <div className="mt-12 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-                        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-                            <div>
-                                <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
-                                    Jelajahi Solusi Lainnya
-                                </p>
-                                <h3 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">
-                                    Butuh Opsi Konektivitas yang Berbeda?
-                                </h3>
-                                <p className="mt-1 max-w-2xl text-sm text-slate-600">
-                                    {isPocketWifi
-                                        ? 'Bepergian sendiri dan ingin aktivasi QR instan tanpa membawa perangkat? Atau gunakan ponsel non-eSIM dengan JavaSIM.'
-                                        : isEsim
-                                          ? 'Berangkat bersama keluarga atau rombongan hingga 16 perangkat? Cek Pocket WiFi, atau pilih JavaSIM untuk ponsel non-eSIM.'
-                                          : 'Perangkat Anda sudah mendukung eSIM atau berangkat bersama rombongan hingga 16 perangkat? Cek pilihan Java eSIM atau Pocket WiFi.'}
-                                </p>
-                            </div>
+                    <Reveal variant="scale" delayMs={80}>
+                        <div className="mt-12 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+                            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                                <div>
+                                    <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
+                                        Jelajahi Solusi Lainnya
+                                    </p>
+                                    <h3 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">
+                                        Butuh Opsi Konektivitas yang Berbeda?
+                                    </h3>
+                                    <p className="mt-1 max-w-2xl text-sm text-slate-600">
+                                        {isPocketWifi
+                                            ? 'Bepergian sendiri dan ingin aktivasi QR instan tanpa membawa perangkat? Atau gunakan ponsel non-eSIM dengan JavaSIM.'
+                                            : isEsim
+                                              ? 'Berangkat bersama keluarga atau rombongan hingga 16 perangkat? Cek Pocket WiFi, atau pilih JavaSIM untuk ponsel non-eSIM.'
+                                              : 'Perangkat Anda sudah mendukung eSIM atau berangkat bersama rombongan hingga 16 perangkat? Cek pilihan Java eSIM atau Pocket WiFi.'}
+                                    </p>
+                                </div>
 
-                            <div className="flex flex-wrap items-center gap-3">
-                                {!isPocketWifi && (
-                                    <Link
-                                        href={pocketWifi()}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-[#0C1E35] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none"
-                                    >
-                                        <Wifi
-                                            className="h-4 w-4"
-                                            aria-hidden="true"
-                                        />
-                                        <span>Lihat Pocket WiFi</span>
-                                    </Link>
-                                )}
+                                <div className="flex flex-wrap items-center gap-3">
+                                    {!isPocketWifi && (
+                                        <Link
+                                            href={pocketWifi()}
+                                            className="inline-flex items-center gap-2 rounded-xl bg-[#0C1E35] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+                                        >
+                                            <Wifi
+                                                className="h-4 w-4"
+                                                aria-hidden="true"
+                                            />
+                                            <span>Lihat Pocket WiFi</span>
+                                        </Link>
+                                    )}
 
-                                {!isEsim && (
-                                    <Link
-                                        href={esim()}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-600 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none"
-                                    >
-                                        <Smartphone
-                                            className="h-4 w-4"
-                                            aria-hidden="true"
-                                        />
-                                        <span>Lihat Paket Java eSIM</span>
-                                    </Link>
-                                )}
+                                    {!isEsim && (
+                                        <Link
+                                            href={esim()}
+                                            className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-600 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+                                        >
+                                            <Smartphone
+                                                className="h-4 w-4"
+                                                aria-hidden="true"
+                                            />
+                                            <span>Lihat Paket Java eSIM</span>
+                                        </Link>
+                                    )}
 
-                                {(isPocketWifi || isEsim) && (
-                                    <Link
-                                        href={javasim()}
-                                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-sky-300 hover:bg-white hover:text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none"
-                                    >
-                                        <Cpu
-                                            className="h-4 w-4 text-sky-700"
-                                            aria-hidden="true"
-                                        />
-                                        <span>Lihat Paket JavaSIM</span>
-                                    </Link>
-                                )}
+                                    {(isPocketWifi || isEsim) && (
+                                        <Link
+                                            href={javasim()}
+                                            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-sky-300 hover:bg-white hover:text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+                                        >
+                                            <Cpu
+                                                className="h-4 w-4 text-sky-700"
+                                                aria-hidden="true"
+                                            />
+                                            <span>Lihat Paket JavaSIM</span>
+                                        </Link>
+                                    )}
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    </Reveal>
                 </div>
             </section>
         </>

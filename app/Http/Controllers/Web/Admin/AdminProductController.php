@@ -21,23 +21,7 @@ class AdminProductController extends Controller
             ->withCount('orders')
             ->latest('id')
             ->get()
-            ->map(static fn (Product $product): array => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'type' => $product->type,
-                'country' => $product->country,
-                'region_scope' => $product->region_scope,
-                'quota_label' => $product->quota_label,
-                'price_per_day_idr' => $product->price_per_day_idr,
-                'deposit_idr' => $product->deposit_idr,
-                'description' => $product->description,
-                'specs' => $product->specs,
-                'is_active' => $product->is_active,
-                'orders_count' => (int) $product->orders_count,
-                'created_at' => $product->created_at?->toIso8601String(),
-                'updated_at' => $product->updated_at?->toIso8601String(),
-            ])
+            ->map(fn (Product $product): array => $this->serializeProduct($product))
             ->values()
             ->all();
 
@@ -47,13 +31,32 @@ class AdminProductController extends Controller
     }
 
     /**
+     * Display the form for creating a new product.
+     */
+    public function create(): Response
+    {
+        return Inertia::render('admin/products/create');
+    }
+
+    /**
      * Store a newly created product in storage.
      */
     public function store(StoreProductRequest $request): RedirectResponse
     {
         $product = Product::query()->create($request->productAttributes());
 
-        return back()->with('success', "Produk \"{$product->name}\" berhasil ditambahkan.");
+        return to_route('admin.products.index')
+            ->with('success', "Produk \"{$product->name}\" berhasil ditambahkan.");
+    }
+
+    /**
+     * Display the form for editing the specified product.
+     */
+    public function edit(Product $product): Response
+    {
+        return Inertia::render('admin/products/edit', [
+            'product' => $this->serializeProduct($product->loadCount('orders')),
+        ]);
     }
 
     /**
@@ -63,7 +66,8 @@ class AdminProductController extends Controller
     {
         $product->update($request->productAttributes());
 
-        return back()->with('success', "Produk \"{$product->name}\" berhasil diperbarui.");
+        return to_route('admin.products.index')
+            ->with('success', "Produk \"{$product->name}\" berhasil diperbarui.");
     }
 
     /**
@@ -96,5 +100,47 @@ class AdminProductController extends Controller
         $product->delete();
 
         return back()->with('success', "Produk \"{$productName}\" berhasil dihapus.");
+    }
+
+    /**
+     * Serialize a Product model for Admin CMS Inertia props.
+     *
+     * @return array{
+     *     id: int,
+     *     name: string,
+     *     slug: string,
+     *     type: string,
+     *     country: string,
+     *     region_scope: string,
+     *     quota_label: string,
+     *     price_per_day_idr: int,
+     *     deposit_idr: int,
+     *     description: string,
+     *     specs: array<string, mixed>|null,
+     *     is_active: bool,
+     *     orders_count: int,
+     *     created_at: string|null,
+     *     updated_at: string|null
+     * }
+     */
+    private function serializeProduct(Product $product): array
+    {
+        return [
+            'id' => $product->id,
+            'name' => $product->name,
+            'slug' => $product->slug,
+            'type' => $product->type,
+            'country' => $product->country,
+            'region_scope' => $product->region_scope,
+            'quota_label' => $product->quota_label,
+            'price_per_day_idr' => $product->price_per_day_idr,
+            'deposit_idr' => $product->deposit_idr,
+            'description' => $product->description,
+            'specs' => $product->specs,
+            'is_active' => $product->is_active,
+            'orders_count' => (int) $product->orders_count,
+            'created_at' => $product->created_at?->toIso8601String(),
+            'updated_at' => $product->updated_at?->toIso8601String(),
+        ];
     }
 }

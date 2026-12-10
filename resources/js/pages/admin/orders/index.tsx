@@ -1,5 +1,7 @@
-import { Head, router, usePoll } from '@inertiajs/react';
+import { Head, Link, router, usePoll } from '@inertiajs/react';
 import {
+    Activity,
+    ArrowRight,
     Calendar,
     Check,
     Copy,
@@ -16,11 +18,16 @@ import {
     Search,
     ShoppingBag,
     Smartphone,
+    Truck,
     User,
     Wifi,
+    Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { InitialsAvatar } from '@/components/admin/initials-avatar';
 import { LiveSyncIndicator } from '@/components/admin/live-sync-indicator';
+import { OrderTimelineStepper } from '@/components/admin/order-timeline-stepper';
+import { TablePagination } from '@/components/admin/table-pagination';
 import { StatusBadge } from '@/components/storefront/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,6 +40,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import AdminLayout from '@/layouts/admin-layout';
+import { index as automationLogsIndex } from '@/routes/admin/automation-logs';
 import { retryN8n } from '@/routes/admin/orders';
 import { show as storefrontOrderShow } from '@/routes/storefront/orders';
 import type { AdminOrderItem, AdminOrdersIndexProps } from '@/types/admin';
@@ -40,10 +48,12 @@ import {
     formatIdr,
     formatIndonesianDate,
     getDeliveryMethodLabel,
+    type DeliveryMethod,
     type FulfillmentStatus,
     type PaymentStatus,
 } from '@/types/storefront';
 
+type QuickFilter = 'all' | 'pending_payment' | 'needs_attention' | 'completed';
 type PaymentFilter = 'ALL' | PaymentStatus;
 type FulfillmentFilter = 'ALL' | FulfillmentStatus;
 
@@ -91,18 +101,113 @@ function formatDateTime(iso: string | null): string {
     return dateTimeFormatter.format(parsed);
 }
 
+function getInitialSearchQuery(): string {
+    if (typeof window === 'undefined') {
+        return '';
+    }
+
+    return new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+}
+
+function DeliveryMethodPill({ method }: { method: DeliveryMethod }) {
+    if (method === 'digital') {
+        return (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-200 bg-sky-50/80 px-1.5 py-0.5 text-[11px] leading-none font-medium text-sky-700">
+                <Zap className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <span>Digital</span>
+            </span>
+        );
+    }
+
+    if (method === 'airport_pickup') {
+        return (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50/80 px-1.5 py-0.5 text-[11px] leading-none font-medium text-amber-800">
+                <MapPin className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <span>Airport Pickup</span>
+            </span>
+        );
+    }
+
+    return (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] leading-none font-medium text-slate-700">
+            <Truck className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+            <span>Home Delivery</span>
+        </span>
+    );
+}
+
 export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
     usePoll(10000);
 
-    const [searchQuery, setSearchQuery] = useState('');
+    const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+    const [searchQuery, setSearchQuery] = useState<string>(
+        getInitialSearchQuery,
+    );
     const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
     const [fulfillmentFilter, setFulfillmentFilter] =
         useState<FulfillmentFilter>('ALL');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
     const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
     const [retryingOrderId, setRetryingOrderId] = useState<number | null>(null);
     const [copiedCode, setCopiedCode] = useState(false);
+    const [copiedRowOrderCode, setCopiedRowOrderCode] = useState<string | null>(
+        null,
+    );
+
+    const copyRowTimeoutRef = useRef<number | null>(null);
+    const copyCodeTimeoutRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (copyRowTimeoutRef.current !== null) {
+                window.clearTimeout(copyRowTimeoutRef.current);
+            }
+            if (copyCodeTimeoutRef.current !== null) {
+                window.clearTimeout(copyCodeTimeoutRef.current);
+            }
+        };
+    }, []);
+
+    const quickCounts = useMemo(
+        () => ({
+            all: orders.length,
+            pending_payment: orders.filter(
+                (order) => order.payment_status === 'PENDING',
+            ).length,
+            needs_attention: orders.filter(
+                (order) =>
+                    order.payment_status === 'PAID' &&
+                    order.fulfillment_status !== 'FULFILLED',
+            ).length,
+            completed: orders.filter(
+                (order) => order.fulfillment_status === 'FULFILLED',
+            ).length,
+        }),
+        [orders],
+    );
+
+    const quickFilterTabs: ReadonlyArray<{
+        key: QuickFilter;
+        label: string;
+        count: number;
+    }> = [
+        { key: 'all', label: 'Semua', count: quickCounts.all },
+        {
+            key: 'pending_payment',
+            label: 'Menunggu Bayar',
+            count: quickCounts.pending_payment,
+        },
+        {
+            key: 'needs_attention',
+            label: 'Perlu Perhatian',
+            count: quickCounts.needs_attention,
+        },
+        { key: 'completed', label: 'Selesai', count: quickCounts.completed },
+    ];
 
     const hasActiveFilters =
+        quickFilter !== 'all' ||
         searchQuery.trim() !== '' ||
         paymentFilter !== 'ALL' ||
         fulfillmentFilter !== 'ALL';
@@ -111,6 +216,30 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
         const query = searchQuery.trim().toLowerCase();
 
         return orders.filter((order) => {
+            if (
+                quickFilter === 'pending_payment' &&
+                order.payment_status !== 'PENDING'
+            ) {
+                return false;
+            }
+
+            if (
+                quickFilter === 'needs_attention' &&
+                !(
+                    order.payment_status === 'PAID' &&
+                    order.fulfillment_status !== 'FULFILLED'
+                )
+            ) {
+                return false;
+            }
+
+            if (
+                quickFilter === 'completed' &&
+                order.fulfillment_status !== 'FULFILLED'
+            ) {
+                return false;
+            }
+
             if (
                 paymentFilter !== 'ALL' &&
                 order.payment_status !== paymentFilter
@@ -135,17 +264,56 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
                 order.customer_email.toLowerCase().includes(query)
             );
         });
-    }, [orders, searchQuery, paymentFilter, fulfillmentFilter]);
+    }, [orders, quickFilter, searchQuery, paymentFilter, fulfillmentFilter]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+
+    const paginatedOrders = useMemo(
+        () =>
+            filteredOrders.slice(
+                (safeCurrentPage - 1) * pageSize,
+                safeCurrentPage * pageSize,
+            ),
+        [filteredOrders, safeCurrentPage, pageSize],
+    );
 
     const selectedOrder: AdminOrderItem | null = useMemo(
         () => orders.find((order) => order.id === selectedOrderId) ?? null,
         [orders, selectedOrderId],
     );
 
+    const handleQuickFilterChange = (filter: QuickFilter) => {
+        setQuickFilter(filter);
+        setCurrentPage(1);
+    };
+
+    const handleSearchChange = (value: string) => {
+        setSearchQuery(value);
+        setCurrentPage(1);
+    };
+
+    const handlePaymentFilterChange = (filter: PaymentFilter) => {
+        setPaymentFilter(filter);
+        setCurrentPage(1);
+    };
+
+    const handleFulfillmentFilterChange = (filter: FulfillmentFilter) => {
+        setFulfillmentFilter(filter);
+        setCurrentPage(1);
+    };
+
+    const handlePageSizeChange = (size: number) => {
+        setPageSize(size);
+        setCurrentPage(1);
+    };
+
     const handleResetFilters = () => {
+        setQuickFilter('all');
         setSearchQuery('');
         setPaymentFilter('ALL');
         setFulfillmentFilter('ALL');
+        setCurrentPage(1);
     };
 
     const handleOpenDetail = (order: AdminOrderItem) => {
@@ -153,11 +321,31 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
         setSelectedOrderId(order.id);
     };
 
+    const handleCopyRowOrderCode = async (orderCode: string) => {
+        try {
+            await navigator.clipboard.writeText(orderCode);
+            setCopiedRowOrderCode(orderCode);
+            if (copyRowTimeoutRef.current !== null) {
+                window.clearTimeout(copyRowTimeoutRef.current);
+            }
+            copyRowTimeoutRef.current = window.setTimeout(() => {
+                setCopiedRowOrderCode(null);
+            }, 2000);
+        } catch {
+            setCopiedRowOrderCode(null);
+        }
+    };
+
     const handleCopyFulfillmentCode = async (code: string) => {
         try {
             await navigator.clipboard.writeText(code);
             setCopiedCode(true);
-            window.setTimeout(() => setCopiedCode(false), 2000);
+            if (copyCodeTimeoutRef.current !== null) {
+                window.clearTimeout(copyCodeTimeoutRef.current);
+            }
+            copyCodeTimeoutRef.current = window.setTimeout(() => {
+                setCopiedCode(false);
+            }, 2000);
         } catch {
             setCopiedCode(false);
         }
@@ -183,104 +371,130 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
         >
             <Head title="Manajemen Pesanan — Admin CMS" />
 
-            {/* Filter Bar */}
+            {/* Unified Table Card: Operational Quick-Filters + Command Bar + Orders Table */}
             <section
-                aria-label="Filter daftar pesanan"
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                aria-label="Daftar pesanan pelanggan"
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
             >
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="relative flex-1 lg:max-w-sm">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            type="search"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Cari kode pesanan, nama, atau email..."
-                            aria-label="Cari pesanan"
-                            className="h-9 rounded-xl border-slate-200 pl-9 text-sm"
-                        />
+                {/* Unified Command Header */}
+                <div className="border-b border-slate-200 px-4 py-3">
+                    <div
+                        className="flex flex-wrap items-center gap-1.5"
+                        role="tablist"
+                        aria-label="Filter cepat operasional pesanan"
+                    >
+                        {quickFilterTabs.map((tab) => {
+                            const isSelected = quickFilter === tab.key;
+
+                            return (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={isSelected}
+                                    onClick={() =>
+                                        handleQuickFilterChange(tab.key)
+                                    }
+                                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${
+                                        isSelected
+                                            ? 'bg-[#0C1E35] text-white'
+                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
+                                    }`}
+                                >
+                                    <span>{tab.label}</span>
+                                    <span
+                                        className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+                                            isSelected
+                                                ? 'bg-white/15 text-amber-300'
+                                                : 'bg-white text-slate-600'
+                                        }`}
+                                    >
+                                        {tab.count.toLocaleString('id-ID')}
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <select
-                            value={paymentFilter}
-                            onChange={(e) =>
-                                setPaymentFilter(
-                                    e.target.value as PaymentFilter,
-                                )
-                            }
-                            aria-label="Filter status pembayaran"
-                            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                        >
-                            {PAYMENT_FILTER_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-
-                        <select
-                            value={fulfillmentFilter}
-                            onChange={(e) =>
-                                setFulfillmentFilter(
-                                    e.target.value as FulfillmentFilter,
-                                )
-                            }
-                            aria-label="Filter status pemenuhan"
-                            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                        >
-                            {FULFILLMENT_FILTER_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={handleResetFilters}
-                            disabled={!hasActiveFilters}
-                            className="h-9 rounded-xl border-slate-200 text-xs text-slate-700 hover:border-sky-300 hover:text-sky-700 disabled:opacity-50"
-                        >
-                            <RotateCcw
-                                className="h-3.5 w-3.5"
+                    <div className="mt-2.5 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="relative flex-1 lg:max-w-sm">
+                            <Search
+                                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                                 aria-hidden="true"
                             />
-                            <span>Reset Filter</span>
-                        </Button>
+                            <Input
+                                type="search"
+                                value={searchQuery}
+                                onChange={(e) =>
+                                    handleSearchChange(e.target.value)
+                                }
+                                placeholder="Cari kode pesanan, nama, atau email..."
+                                aria-label="Cari pesanan"
+                                className="h-8 rounded-lg border-slate-200 pl-8 text-xs"
+                            />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                value={paymentFilter}
+                                onChange={(e) =>
+                                    handlePaymentFilterChange(
+                                        e.target.value as PaymentFilter,
+                                    )
+                                }
+                                aria-label="Filter status pembayaran"
+                                className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                            >
+                                {PAYMENT_FILTER_OPTIONS.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                value={fulfillmentFilter}
+                                onChange={(e) =>
+                                    handleFulfillmentFilterChange(
+                                        e.target.value as FulfillmentFilter,
+                                    )
+                                }
+                                aria-label="Filter status pemenuhan"
+                                className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                            >
+                                {FULFILLMENT_FILTER_OPTIONS.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {hasActiveFilters && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleResetFilters}
+                                    className="h-8 rounded-lg border-slate-200 px-2.5 text-xs text-sky-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                                >
+                                    <RotateCcw
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Reset Filter</span>
+                                </Button>
+                            )}
+                        </div>
                     </div>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-500">
-                    <span className="tabular-nums">
-                        Menampilkan{' '}
-                        <strong className="font-semibold text-slate-900">
-                            {filteredOrders.length}
-                        </strong>{' '}
-                        dari{' '}
-                        <strong className="font-semibold text-slate-900">
-                            {orders.length}
-                        </strong>{' '}
-                        pesanan
-                    </span>
-                    {hasActiveFilters && (
-                        <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
-                            Filter aktif
-                        </span>
-                    )}
-                </div>
-            </section>
-
-            {/* Orders Table */}
-            <section
-                aria-label="Tabel daftar pesanan"
-                className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
-            >
+                {/* Orders Table / Empty State */}
                 {filteredOrders.length === 0 ? (
                     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
                         <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
@@ -297,7 +511,7 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
                         <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
                             {orders.length === 0
                                 ? 'Pesanan dari Storefront JavaMifi Connect akan tampil di sini secara otomatis setelah pelanggan melakukan checkout.'
-                                : 'Ubah kata kunci pencarian atau reset filter status pembayaran dan pemenuhan untuk melihat pesanan lainnya.'}
+                                : 'Ubah kata kunci pencarian atau reset filter operasional, pembayaran, dan pemenuhan untuk melihat pesanan lainnya.'}
                         </p>
                         {hasActiveFilters && (
                             <Button
@@ -316,143 +530,232 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[920px] text-left text-sm">
-                            <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium tracking-wider text-slate-500 uppercase">
+                        <table className="w-full min-w-[960px] text-left text-[13px]">
+                            <thead className="border-b border-slate-200 bg-slate-50/80">
                                 <tr>
-                                    <th className="px-5 py-3">Kode Pesanan</th>
-                                    <th className="px-5 py-3">Pelanggan</th>
-                                    <th className="px-5 py-3">Produk & Tipe</th>
-                                    <th className="px-5 py-3 text-right">
-                                        Durasi & Total
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Kode Pesanan
                                     </th>
-                                    <th className="px-5 py-3">Pembayaran</th>
-                                    <th className="px-5 py-3">Pemenuhan</th>
-                                    <th className="px-5 py-3 text-right">
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Pelanggan
+                                    </th>
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Produk & Pengiriman
+                                    </th>
+                                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Total (IDR)
+                                    </th>
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Pembayaran
+                                    </th>
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Pemenuhan
+                                    </th>
+                                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                                         Aksi
                                     </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {filteredOrders.map((order) => (
-                                    <tr
-                                        key={order.id}
-                                        className="transition-colors hover:bg-slate-50/70"
-                                    >
-                                        <td className="px-5 py-3.5 align-middle">
-                                            <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
-                                                {order.order_code}
-                                            </p>
-                                            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                                                {formatDateTime(
-                                                    order.created_at,
-                                                )}
-                                            </p>
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle">
-                                            <p className="font-medium text-slate-900">
-                                                {order.customer_name}
-                                            </p>
-                                            <p className="mt-0.5 max-w-[200px] truncate text-xs text-slate-500">
-                                                {order.customer_email}
-                                            </p>
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle">
-                                            <div className="flex items-center gap-2">
-                                                <span
-                                                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                                                        order.product_type ===
-                                                        'esim'
-                                                            ? 'border-sky-200 bg-sky-50 text-sky-700'
-                                                            : order.product_type ===
-                                                                'javasim'
-                                                              ? 'border-amber-200 bg-amber-50 text-amber-800'
-                                                              : 'border-slate-200 bg-slate-100 text-slate-700'
-                                                    }`}
-                                                >
-                                                    {order.product_type ===
-                                                    'esim' ? (
-                                                        <Smartphone
-                                                            className="h-3 w-3"
-                                                            aria-hidden="true"
-                                                        />
-                                                    ) : order.product_type ===
-                                                      'javasim' ? (
-                                                        <Cpu
-                                                            className="h-3 w-3"
-                                                            aria-hidden="true"
-                                                        />
-                                                    ) : (
-                                                        <Wifi
-                                                            className="h-3 w-3"
-                                                            aria-hidden="true"
-                                                        />
-                                                    )}
-                                                    <span>
-                                                        {order.product_type ===
-                                                        'esim'
-                                                            ? 'eSIM'
-                                                            : order.product_type ===
-                                                                'javasim'
-                                                              ? 'JavaSIM'
-                                                              : 'Pocket WiFi'}
-                                                    </span>
-                                                </span>
-                                                <div className="min-w-0">
-                                                    <p className="max-w-[210px] truncate text-sm font-medium text-slate-800">
-                                                        {order.product_name}
+                                {paginatedOrders.map((order) => {
+                                    const isRowCopied =
+                                        copiedRowOrderCode === order.order_code;
+
+                                    return (
+                                        <tr
+                                            key={order.id}
+                                            onClick={() =>
+                                                handleOpenDetail(order)
+                                            }
+                                            className="cursor-pointer transition-colors hover:bg-sky-50/40"
+                                        >
+                                            <td className="px-4 py-2.5 align-middle">
+                                                <div className="flex items-center gap-1">
+                                                    <p className="font-mono text-xs leading-snug font-semibold text-slate-900 tabular-nums">
+                                                        {order.order_code}
                                                     </p>
-                                                    <p className="text-[11px] text-slate-500">
-                                                        {order.product_country}
-                                                    </p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            void handleCopyRowOrderCode(
+                                                                order.order_code,
+                                                            );
+                                                        }}
+                                                        aria-label={`Salin kode pesanan ${order.order_code}`}
+                                                        title={
+                                                            isRowCopied
+                                                                ? 'Tersalin'
+                                                                : 'Salin kode pesanan'
+                                                        }
+                                                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-slate-200 hover:bg-white hover:text-sky-700"
+                                                    >
+                                                        {isRowCopied ? (
+                                                            <Check
+                                                                className="h-3 w-3 text-emerald-600"
+                                                                aria-hidden="true"
+                                                            />
+                                                        ) : (
+                                                            <Copy
+                                                                className="h-3 w-3"
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                    </button>
                                                 </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-5 py-3.5 text-right align-middle tabular-nums">
-                                            <p className="font-semibold text-slate-900">
-                                                {formatIdr(order.total_idr)}
-                                            </p>
-                                            <p className="mt-0.5 text-[11px] text-slate-500">
-                                                {order.duration_days} hari
-                                                {order.deposit_idr > 0
-                                                    ? ' · +Deposit'
-                                                    : ''}
-                                            </p>
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle">
-                                            <StatusBadge
-                                                status={order.payment_status}
-                                            />
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle">
-                                            <StatusBadge
-                                                status={
-                                                    order.fulfillment_status
-                                                }
-                                            />
-                                        </td>
-                                        <td className="px-5 py-3.5 text-right align-middle">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    handleOpenDetail(order)
-                                                }
-                                                className="h-8 rounded-xl border-slate-200 px-3 text-xs font-medium text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
-                                            >
-                                                <Eye
-                                                    className="h-3.5 w-3.5"
-                                                    aria-hidden="true"
+                                                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 tabular-nums">
+                                                    {formatDateTime(
+                                                        order.created_at,
+                                                    )}
+                                                </p>
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle">
+                                                <div className="flex items-center gap-2">
+                                                    <InitialsAvatar
+                                                        name={
+                                                            order.customer_name
+                                                        }
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-[13px] leading-snug font-medium text-slate-900">
+                                                            {
+                                                                order.customer_name
+                                                            }
+                                                        </p>
+                                                        <p className="mt-0.5 max-w-[185px] truncate text-[11px] leading-tight text-slate-500">
+                                                            {
+                                                                order.customer_email
+                                                            }
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle">
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span
+                                                            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-tight font-medium ${
+                                                                order.product_type ===
+                                                                'esim'
+                                                                    ? 'border-sky-200 bg-sky-50 text-sky-700'
+                                                                    : order.product_type ===
+                                                                        'javasim'
+                                                                      ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                                                      : 'border-slate-200 bg-slate-100 text-slate-700'
+                                                            }`}
+                                                        >
+                                                            {order.product_type ===
+                                                            'esim' ? (
+                                                                <Smartphone
+                                                                    className="h-3 w-3"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            ) : order.product_type ===
+                                                              'javasim' ? (
+                                                                <Cpu
+                                                                    className="h-3 w-3"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            ) : (
+                                                                <Wifi
+                                                                    className="h-3 w-3"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            )}
+                                                            <span>
+                                                                {order.product_type ===
+                                                                'esim'
+                                                                    ? 'eSIM'
+                                                                    : order.product_type ===
+                                                                        'javasim'
+                                                                      ? 'JavaSIM'
+                                                                      : 'Pocket WiFi'}
+                                                            </span>
+                                                        </span>
+                                                        <p className="max-w-[210px] truncate text-[13px] leading-snug font-medium text-slate-800">
+                                                            {order.product_name}
+                                                        </p>
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 whitespace-nowrap">
+                                                        <span className="text-[11px] leading-tight text-slate-500 tabular-nums">
+                                                            {
+                                                                order.product_country
+                                                            }{' '}
+                                                            ·{' '}
+                                                            {
+                                                                order.duration_days
+                                                            }{' '}
+                                                            hari
+                                                        </span>
+                                                        <DeliveryMethodPill
+                                                            method={
+                                                                order.delivery_method
+                                                            }
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right align-middle tabular-nums">
+                                                <p className="text-[13px] leading-snug font-semibold text-slate-900">
+                                                    {formatIdr(order.total_idr)}
+                                                </p>
+                                                {order.deposit_idr > 0 && (
+                                                    <p className="mt-0.5 text-[11px] leading-tight text-slate-500 tabular-nums">
+                                                        + Deposit{' '}
+                                                        {formatIdr(
+                                                            order.deposit_idr,
+                                                        )}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle">
+                                                <StatusBadge
+                                                    status={
+                                                        order.payment_status
+                                                    }
                                                 />
-                                                <span>Detail</span>
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ))}
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle">
+                                                <StatusBadge
+                                                    status={
+                                                        order.fulfillment_status
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right align-middle">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleOpenDetail(order);
+                                                    }}
+                                                    className="h-7 rounded-lg border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                                                >
+                                                    <Eye
+                                                        className="h-3.5 w-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Detail</span>
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
                 )}
+
+                <TablePagination
+                    currentPage={safeCurrentPage}
+                    totalItems={filteredOrders.length}
+                    pageSize={pageSize}
+                    onPageChange={setCurrentPage}
+                    onPageSizeChange={handlePageSizeChange}
+                    itemLabel="pesanan"
+                />
             </section>
 
             {/* Order Detail Modal */}
@@ -494,6 +797,17 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
                             </DialogHeader>
 
                             <div className="space-y-4 py-2 text-sm">
+                                {/* 4-Step Visual Order Timeline Stepper */}
+                                <OrderTimelineStepper
+                                    paymentStatus={selectedOrder.payment_status}
+                                    fulfillmentStatus={
+                                        selectedOrder.fulfillment_status
+                                    }
+                                    fulfillmentCode={
+                                        selectedOrder.fulfillment_code
+                                    }
+                                />
+
                                 {/* Customer Information */}
                                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                                     <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
@@ -756,6 +1070,48 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
                                             sistem fulfillment.
                                         </p>
                                     )}
+                                </div>
+
+                                {/* Cross-Navigation to Automation Logs */}
+                                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700">
+                                            <Activity
+                                                className="h-4 w-4"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <div>
+                                            <p className="text-xs font-semibold text-slate-900">
+                                                Audit Trail Webhook
+                                            </p>
+                                            <p className="text-[11px] text-slate-500">
+                                                Inspeksi payload DOKU &
+                                                otomatisasi n8n untuk pesanan
+                                                ini.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <Link
+                                        href={automationLogsIndex.url({
+                                            query: {
+                                                q: selectedOrder.order_code,
+                                            },
+                                        })}
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 tabular-nums transition-colors hover:border-sky-300 hover:bg-sky-100"
+                                    >
+                                        <span>
+                                            Lihat{' '}
+                                            {
+                                                selectedOrder.automation_logs_count
+                                            }{' '}
+                                            Log Webhook
+                                        </span>
+                                        <ArrowRight
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
                                 </div>
                             </div>
 

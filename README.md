@@ -179,10 +179,10 @@ composer run ci:check
 - **Email:** `admin@javamifi.com`
 - **Password:** `password`
 - **Menu Admin CMS:**
-    - `/admin/dashboard` — KPI metrik pesanan, pendapatan IDR, katalog aktif, dan status otomatisasi n8n (_auto-polling_ 10 detik)
-    - `/admin/products` — CRUD katalog produk Pocket WiFi, Java eSIM & JavaSIM, filter tipe/status, serta toggle aktif/nonaktif
-    - `/admin/orders` — Filter pesanan, modal detail reaktif (_auto-polling_ 10 detik), salin kode fulfillment, tautan tracking, serta tombol **Proses Ulang Fulfillment** untuk pesanan berstatus `PAID`
-    - `/admin/automation-logs` — Audit trail webhook (`inbound_doku`, `outbound_n8n`, `inbound_callback`, serta `inbound_midtrans` historis) lengkap dengan **JSONB Payload Inspector** (_auto-polling_ 10 detik)
+    - `/admin/dashboard` — KPI metrik pesanan, *Featured Navy Revenue Card*, *Operational Conversion & Fulfillment Progress Strip*, serta tabel *5 Pesanan Terbaru* dengan cross-navigation ke detail pesanan (_auto-polling_ 10 detik)
+    - `/admin/products`, `/admin/products/create`, `/admin/products/{product}/edit` — CRUD katalog produk Pocket WiFi, Java eSIM & JavaSIM dengan halaman form 2 kolom (*Live Preview* kartu & aturan deposit), filter tipe/status, pagination, serta toggle aktif/nonaktif
+    - `/admin/orders` — *Quick-Filter Operasional* (`Semua`, `Menunggu Bayar`, `Perlu Perhatian`, `Selesai`), pagination, modal detail reaktif dengan *4-Step Visual Order Timeline Stepper* (_auto-polling_ 10 detik), salin `order_code` / `fulfillment_code`, tautan ke log webhook (`?q={order_code}`), serta tombol **Proses Ulang Fulfillment** untuk pesanan `PAID`
+    - `/admin/automation-logs` — Audit trail webhook (`Inbound DOKU`, `Outbound n8n`, `Inbound Callback`, `Inbound Midtrans`) dengan *HTTP Status Pill*, *Left Status Accent Bar*, pagination, deep-link `?q=`, dan **JSONB Payload Inspector** (_auto-polling_ 10 detik)
 
 ### Akses Storefront (Guest Checkout)
 
@@ -230,56 +230,67 @@ Seluruh endpoint API berada di `routes/api.php` (stateless, bebas CSRF) dengan f
 | Method | Endpoint                             | Fungsi                                                  | Keamanan & Catatan                                                                                                                                                                                            |
 | :----- | :----------------------------------- | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `POST` | `/api/v1/checkout`                   | Membuat pesanan baru & sesi DOKU Checkout               | Validasi via `StoreCheckoutRequest` (termasuk pilihan `payment_method`); kalkulasi harga & deposit dilakukan penuh di server (`OrderPricingService`).                                                         |
-| `GET`  | `/api/v1/orders/{order_code}/status` | _Auto-polling_ status pesanan di halaman tracking       | **Privasi Tracking:** tidak mengekspos `customer_email`, `customer_whatsapp`, maupun `delivery_address`; `fulfillment_code` hanya muncul saat `PAID`/`FULFILLED`.                                             |
+| `GET`  | `/api/v1/orders/{order_code}/status` | _Auto-polling_ status pesanan di halaman tracking       | **Privasi Tracking:** tidak mengekspos `customer_email` mentah (di-masking), `customer_whatsapp`, `delivery_address`, maupun `fulfillment_code` sensitif (kode aktivasi/booking hanya dikirim ke email pelanggan & tampil di Admin CMS). |
 | `POST` | `/api/v1/webhooks/doku`              | Menerima notifikasi pembayaran DOKU Checkout            | **Verifikasi HMAC-SHA256 `Signature`** (_server-to-server_ via `hash_equals()`) + **Idempotency** (`lockForUpdate()`, notifikasi ulang untuk order yang sudah `PAID` diabaikan agar n8n tidak terpicu ganda). |
 | `POST` | `/api/v1/webhooks/n8n-callback`      | Menerima pembaruan `fulfillment_code` & status dari n8n | Wajib menyertakan header `X-N8N-Webhook-Secret` yang diverifikasi menggunakan `hash_equals()` terhadap `config('services.n8n.callback_secret')`.                                                              |
 
 Seluruh aktivitas _inbound_ dan _outbound_ webhook dicatat pada tabel `automation_logs` (`jsonb`) sehingga dapat diaudit dan dikirim ulang melalui Admin CMS.
 
+> **Catatan Pengujian Webhook DOKU di Lokal:** Karena DOKU Sandbox mengirim notifikasi pembayaran (`POST /api/v1/webhooks/doku`) dari internet ke server Anda, gunakan _tunnel_ publik (misalnya **ngrok** atau **Cloudflare Tunnel**) yang mengarah ke server lokal lalu daftarkan URL `<TUNNEL_URL>/api/v1/webhooks/doku` pada dashboard DOKU Sandbox (atau uji verifikasi signature & idempotency via `php artisan test`).
+
 ---
 
 ## Panduan Setup & Import Workflow n8n
 
-File workflow siap pakai tersedia di [`n8n-workflows/order-fulfillment.json`](n8n-workflows/order-fulfillment.json).
+File workflow siap pakai tersedia di [`n8n-workflows/order-fulfillment.json`](n8n-workflows/order-fulfillment.json) dan sudah dilengkapi template **HTML Email** (*E-Voucher QR Code eSIM* & *Konfirmasi Logistik Pocket WiFi / JavaSIM*) serta *callback* otomatis ke Laravel berdasarkan `tracking_url` (tidak memerlukan konfigurasi `$env` tambahan di n8n).
 
 ### 1. Jalankan n8n Lokal
 
-- **Opsi A — Docker (disarankan):**
+- **Opsi A — Lokal via `npx n8n` (paling cepat, langsung terhubung ke `localhost` / Laravel Herd):**
 
   ```bash
-  docker run -it --rm \
-    --name javamifi-n8n \
-    -p 5678:5678 \
-    -e N8N_BLOCK_ENV_ACCESS_IN_NODE=false \
-    -e LARAVEL_APP_URL=http://host.docker.internal:8000 \
-    -e N8N_CALLBACK_SECRET=javamifi-super-secret-2026 \
-    -e N8N_FROM_EMAIL=no-reply@javamifi.local \
-    n8nio/n8n
-  ```
-
-- **Opsi B — Lokal via `npx n8n` (PowerShell):**
-
-  ```powershell
-  $env:N8N_BLOCK_ENV_ACCESS_IN_NODE="false"
-  $env:LARAVEL_APP_URL="http://localhost:8000" # atau http://javamifi.test jika memakai Herd
-  $env:N8N_CALLBACK_SECRET="javamifi-super-secret-2026"
-  $env:N8N_FROM_EMAIL="no-reply@javamifi.local"
   npx n8n
   ```
 
-> **Catatan Penting n8n v2.x:** Secara default n8n v2.x memblokir akses `$env` di dalam expression node (`N8N_BLOCK_ENV_ACCESS_IN_NODE=true`). Pastikan menyetel `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` saat menjalankan n8n, **atau** isi URL callback (`<APP_URL>/api/v1/webhooks/n8n-callback`) dan header `X-N8N-Webhook-Secret` secara langsung pada node **Callback ke Laravel** di editor n8n. Pastikan juga nilai `N8N_CALLBACK_SECRET` sama persis dengan yang ada di `.env` Laravel.
+- **Opsi B — Docker:**
 
-### 2. Import & Aktifkan Workflow
+  ```bash
+  docker run -it --rm --name javamifi-n8n -p 5678:5678 n8nio/n8n
+  ```
+
+  > **Catatan Docker:** Jika n8n berjalan di dalam container Docker, pastikan `APP_URL` di `.env` Laravel dapat diakses dari container (misalnya `http://host.docker.internal:8000` atau URL tunnel publik) agar node **Callback ke Laravel** dapat menjangkau endpoint `/api/v1/webhooks/n8n-callback`.
+
+### 2. Import, Pasang Kredensial Email & Aktifkan Workflow
 
 1. Buka dashboard n8n di `http://localhost:5678`.
-2. Buat workflow baru lalu pilih menu **Import from File** → pilih `n8n-workflows/order-fulfillment.json`.
-3. Konfigurasikan kredensial SMTP (misalnya Mailpit / Mailtrap) pada node **Kirim E-Voucher eSIM** dan **Notifikasi Operasional & Pelanggan**.
-4. Aktifkan (_toggle Active / Publish_) workflow, lalu salin **Production URL** dari node **Webhook Order Paid** ke variabel `N8N_WEBHOOK_URL` di `.env` Laravel (lalu jalankan `php artisan config:clear` bila perlu).
+2. Buat workflow baru (**Create Workflow**) → klik menu titik tiga (kanan atas) → pilih **Import from File** → pilih `n8n-workflows/order-fulfillment.json`.
+3. Path webhook pada node **Webhook Order Paid** otomatis terkunci ke `javamifi-order-paid` (`http://localhost:5678/webhook/javamifi-order-paid`), sehingga langsung cocok dengan nilai default `N8N_WEBHOOK_URL` pada `.env.example`.
+4. Pasang kredensial **SMTP** pada kedua node email (**Kirim E-Voucher eSIM** dan **Notifikasi Operasional & Pelanggan**):
+   - **Untuk testing lokal:** gunakan **Mailpit** (`127.0.0.1:1025`) atau **Mailtrap Sandbox**.
+   - **Untuk kirim nyata via Gmail SMTP:** gunakan Host `smtp.gmail.com`, Port **`465`**, **SSL/TLS = ON**, Password = **Gmail App Password** (16 karakter), dan ubah field **From Email** menjadi alamat Gmail Anda (mis. `JavaMifi Connect <emailanda@gmail.com>`).
+5. Pastikan header `X-N8N-Webhook-Secret` pada node **Callback ke Laravel** sama persis dengan `N8N_CALLBACK_SECRET` di `.env` Laravel (default: `javamifi-super-secret-2026`).
+6. Klik **Save**, lalu nyalakan toggle **Active / Publish = ON** (hijau di pojok kanan atas). Jika baru mengubah `.env`, jalankan `php artisan config:clear`.
 
 ### 3. Alur Eksekusi Workflow
 
-1. **Webhook Order Paid** menerima payload JSON dari Laravel (termasuk `order_code`, `product_type`, data pelanggan, `delivery_method`, dan `tracking_url`).
+1. **Webhook Order Paid** menerima payload JSON dari Laravel (`order_code`, `product_type`, `product_name`, `country`, `departure_date`, `duration_days`, `total_idr`, data pelanggan, `delivery_method`, dan `tracking_url`).
 2. **IF Node** bercabang berdasarkan `product_type`:
-    - **`esim`:** menghasilkan kode aktivasi LPA (`LPA:1$rsp.javamifi.com$ACT-XXXXXXXX`) dan mengirim email E-Voucher beserta `tracking_url`.
-    - **`pocket_wifi` & `javasim`:** menghasilkan kode booking bandara (`JM-CGK-XXXXXX`) atau resi kurir (`JM-AWB-XXXXXX`) dan mengirim konfirmasi logistik beserta `tracking_url` dengan konten dinamis sesuai tipe produk (`pocket_wifi` menyebut unit modem & deposit Rp 500.000, sedangkan `javasim` menyebut kartu fisik JavaSIM tanpa menyebut modem maupun deposit).
-3. **Callback ke Laravel** mengirim `POST /api/v1/webhooks/n8n-callback` dengan header `X-N8N-Webhook-Secret` untuk memperbarui `fulfillment_code` dan mengubah `fulfillment_status` menjadi `FULFILLED`.
+    - **`esim`:** menghasilkan kode aktivasi LPA (`LPA:1$rsp.javamifi.com$ACT-XXXXXXXX`) dan mengirim email **HTML E-Voucher** lengkap dengan **QR Code aktivasi**, panduan 3 langkah, dan tombol `tracking_url`.
+    - **`pocket_wifi` & `javasim`:** menghasilkan kode booking bandara (`JM-CGK-XXXXXX`) atau resi kurir (`JM-AWB-XXXXXX`) dan mengirim email **HTML Konfirmasi Logistik** secara dinamis (`pocket_wifi` menampilkan instruksi modem & kebijakan deposit Rp 500.000 *refundable*, sedangkan `javasim` menampilkan informasi kartu fisik prabayar tanpa deposit).
+3. **Callback ke Laravel** mengekstrak base URL dari `tracking_url` secara otomatis dan mengirim `POST /api/v1/webhooks/n8n-callback` dengan header `X-N8N-Webhook-Secret` untuk memperbarui `fulfillment_code` serta mengubah `fulfillment_status` menjadi `FULFILLED`.
+
+---
+
+## Catatan Arsitektur & Pengembangan Lanjutan (_Production Roadmap_)
+
+Untuk menjaga fokus ruang lingkup *technical test* tetap bersih dan bebas *over-engineering*, beberapa kapabilitas skala produksi berikut dirancang sebagai tahap pengembangan lanjutan:
+
+1. **Pembatalan & Refund Pesanan (`Cancel / Refund Policy`):**
+   - Pesanan `PENDING` saat ini mengikuti mekanisme *auto-expire* dari payment gateway (`EXPIRED`) dan dapat dilengkapi *scheduled job* (`orders:expire-stale`) serta aksi pembatalan khusus Admin CMS.
+   - Pesanan `PAID` dibedakan berdasarkan tipe produk: **`esim`** bersifat *non-refundable* setelah kode LPA/QR terkirim (`FULFILLED`), sedangkan **`pocket_wifi` / `javasim`** dapat dibatalkan sebelum pengiriman (H-2) melalui Refund API payment gateway dengan status `REFUNDED` dan audit trail.
+2. **Siklus Pengembalian Pocket WiFi & Penyelesaian Deposit Rp 500.000:**
+   - Dipisahkan dari `fulfillment_status` ke entitas `rental_returns` (`IN_USE` → `RETURNED_PENDING_QC` → `INSPECTED_OK` / `DAMAGED_DEDUCTED`) beserta `deposit_status` (`HELD` → `REFUND_PROCESSING` → `REFUNDED`) dan workflow n8n pengingat pengembalian H-1 sebelum tanggal pulang.
+3. **Skalabilitas Trafik Tinggi (_High Concurrency_):**
+   - Selain `lockForUpdate()` pada webhook dan *caching* 1 jam pada `CurrencyService` yang sudah diterapkan, skala produksi dapat ditingkatkan dengan memindahkan `SESSION_DRIVER`, `CACHE_STORE`, dan `QUEUE_CONNECTION` ke **Redis + Laravel Horizon** (menjalankan outbound webhook n8n secara asinkron via `ShouldQueue`), mengganti *auto-polling* dengan **Laravel Reverb (WebSockets)**, serta menambahkan *rate limiting* dan *soft-reservation* stok fisik modem.
+4. **Dukungan Pelanggan (_Customer Support_):**
+   - Sesuai batasan ruang lingkup proyek, fitur *live chat* 24/7 dan aplikasi *JavaConnect* ditampilkan sebatas *branding* Storefront; untuk kebutuhan produksi ringan dapat dihubungkan langsung ke jalur **WhatsApp CS** (`wa.me`) dengan pesan otomatis berisi `order_code`.

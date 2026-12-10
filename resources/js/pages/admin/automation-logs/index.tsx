@@ -11,8 +11,9 @@ import {
     RotateCcw,
     Search,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LiveSyncIndicator } from '@/components/admin/live-sync-indicator';
+import { TablePagination } from '@/components/admin/table-pagination';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -39,16 +40,16 @@ const DIRECTION_OPTIONS: ReadonlyArray<{
     label: string;
 }> = [
     { value: 'ALL', label: 'Semua Arah' },
-    { value: 'inbound_doku', label: 'inbound_doku' },
-    { value: 'outbound_n8n', label: 'outbound_n8n' },
-    { value: 'inbound_callback', label: 'inbound_callback' },
-    { value: 'inbound_midtrans', label: 'inbound_midtrans' },
+    { value: 'inbound_doku', label: 'Inbound DOKU' },
+    { value: 'outbound_n8n', label: 'Outbound n8n' },
+    { value: 'inbound_callback', label: 'Inbound Callback' },
+    { value: 'inbound_midtrans', label: 'Inbound Midtrans' },
 ];
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
     { value: 'ALL', label: 'Semua Status' },
-    { value: 'success', label: 'success' },
-    { value: 'failed', label: 'failed' },
+    { value: 'success', label: 'Success' },
+    { value: 'failed', label: 'Failed' },
 ];
 
 const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
@@ -74,14 +75,19 @@ function formatLogDateTime(iso: string | null): string {
     return dateTimeFormatter.format(parsed);
 }
 
+function getInitialSearchQuery(): string {
+    if (typeof window === 'undefined') {
+        return '';
+    }
+
+    return new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+}
+
 function DirectionBadge({ direction }: { direction: string }) {
     if (direction === 'outbound_n8n') {
         return (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-                <ArrowUpRight
-                    className="h-3 w-3 shrink-0"
-                    aria-hidden="true"
-                />
+                <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Outbound n8n</span>
             </span>
         );
@@ -118,7 +124,7 @@ function DirectionBadge({ direction }: { direction: string }) {
                     className="h-3 w-3 shrink-0"
                     aria-hidden="true"
                 />
-                <span>Inbound Midtrans (Historis)</span>
+                <span>Inbound Midtrans</span>
             </span>
         );
     }
@@ -134,10 +140,7 @@ function LogStatusBadge({ status }: { status: string }) {
     if (status === 'success') {
         return (
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-emerald-700 uppercase">
-                <CheckCircle2
-                    className="h-3 w-3 shrink-0"
-                    aria-hidden="true"
-                />
+                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>success</span>
             </span>
         );
@@ -153,15 +156,19 @@ function LogStatusBadge({ status }: { status: string }) {
 
 function HttpStatusBadge({ status }: { status: number | null }) {
     if (status === null) {
-        return <span className="text-xs text-slate-400">-</span>;
+        return (
+            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-500 tabular-nums">
+                —
+            </span>
+        );
     }
 
-    const isSuccess = status >= 200 && status < 300;
+    const isSuccess = status >= 200 && status <= 299;
     const isError = status >= 400;
 
     return (
         <span
-            className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-medium tabular-nums ${
+            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums ${
                 isSuccess
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                     : isError
@@ -183,10 +190,24 @@ export default function AdminAutomationLogsIndex({
     const [directionFilter, setDirectionFilter] =
         useState<DirectionFilter>('ALL');
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState<string>(
+        getInitialSearchQuery,
+    );
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
     const [inspectingLog, setInspectingLog] =
         useState<AdminAutomationLogItem | null>(null);
     const [copiedJson, setCopiedJson] = useState(false);
+
+    const copyJsonTimeoutRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (copyJsonTimeoutRef.current !== null) {
+                window.clearTimeout(copyJsonTimeoutRef.current);
+            }
+        };
+    }, []);
 
     const hasActiveFilters =
         directionFilter !== 'ALL' ||
@@ -220,10 +241,43 @@ export default function AdminAutomationLogsIndex({
         });
     }, [logs, directionFilter, statusFilter, searchQuery]);
 
+    const totalPages = Math.max(1, Math.ceil(filteredLogs.length / pageSize));
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+
+    const paginatedLogs = useMemo(
+        () =>
+            filteredLogs.slice(
+                (safeCurrentPage - 1) * pageSize,
+                safeCurrentPage * pageSize,
+            ),
+        [filteredLogs, safeCurrentPage, pageSize],
+    );
+
+    const handleSearchChange = (value: string) => {
+        setSearchQuery(value);
+        setCurrentPage(1);
+    };
+
+    const handleDirectionFilterChange = (filter: DirectionFilter) => {
+        setDirectionFilter(filter);
+        setCurrentPage(1);
+    };
+
+    const handleStatusFilterChange = (filter: StatusFilter) => {
+        setStatusFilter(filter);
+        setCurrentPage(1);
+    };
+
+    const handlePageSizeChange = (size: number) => {
+        setPageSize(size);
+        setCurrentPage(1);
+    };
+
     const handleResetFilters = () => {
         setDirectionFilter('ALL');
         setStatusFilter('ALL');
         setSearchQuery('');
+        setCurrentPage(1);
     };
 
     const handleOpenInspector = (log: AdminAutomationLogItem) => {
@@ -247,7 +301,12 @@ export default function AdminAutomationLogsIndex({
         try {
             await navigator.clipboard.writeText(formattedPayload);
             setCopiedJson(true);
-            window.setTimeout(() => setCopiedJson(false), 2000);
+            if (copyJsonTimeoutRef.current !== null) {
+                window.clearTimeout(copyJsonTimeoutRef.current);
+            }
+            copyJsonTimeoutRef.current = window.setTimeout(() => {
+                setCopiedJson(false);
+            }, 2000);
         } catch {
             setCopiedJson(false);
         }
@@ -260,6 +319,7 @@ export default function AdminAutomationLogsIndex({
             helper: 'Menampilkan hingga 100 log terbaru',
             icon: Activity,
             iconClass: 'border-sky-200/80 bg-sky-50 text-sky-700',
+            topAccent: 'border-t-sky-600',
             valueClass: 'text-slate-900',
         },
         {
@@ -268,6 +328,7 @@ export default function AdminAutomationLogsIndex({
             helper: 'Terverifikasi & terkirim normal',
             icon: CheckCircle2,
             iconClass: 'border-emerald-200/80 bg-emerald-50 text-emerald-700',
+            topAccent: 'border-t-emerald-500',
             valueClass: 'text-emerald-700',
         },
         {
@@ -276,6 +337,7 @@ export default function AdminAutomationLogsIndex({
             helper: 'Perlu pemeriksaan payload / endpoint',
             icon: AlertCircle,
             iconClass: 'border-rose-200/80 bg-rose-50 text-rose-700',
+            topAccent: 'border-t-rose-500',
             valueClass:
                 metrics.failed_count > 0 ? 'text-rose-700' : 'text-slate-900',
         },
@@ -289,7 +351,7 @@ export default function AdminAutomationLogsIndex({
         >
             <Head title="Log Otomatisasi — Admin CMS" />
 
-            {/* 3 Summary Cards */}
+            {/* 3 Summary Metric Cards */}
             <section
                 aria-label="Ringkasan log otomatisasi"
                 className="grid grid-cols-1 gap-4 sm:grid-cols-3"
@@ -300,7 +362,7 @@ export default function AdminAutomationLogsIndex({
                     return (
                         <div
                             key={card.label}
-                            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                            className={`rounded-2xl border border-t-2 border-slate-200 ${card.topAccent} bg-white p-5 shadow-xs transition-colors hover:border-slate-300`}
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
@@ -328,102 +390,92 @@ export default function AdminAutomationLogsIndex({
                 })}
             </section>
 
-            {/* Filter Bar */}
-            <section
-                aria-label="Filter log otomatisasi"
-                className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-            >
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="relative flex-1 lg:max-w-sm">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            type="search"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Cari kode pesanan atau endpoint..."
-                            aria-label="Cari log otomatisasi"
-                            className="h-9 rounded-xl border-slate-200 pl-9 text-sm"
-                        />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <select
-                            value={directionFilter}
-                            onChange={(e) =>
-                                setDirectionFilter(
-                                    e.target.value as DirectionFilter,
-                                )
-                            }
-                            aria-label="Filter arah webhook"
-                            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                        >
-                            {DIRECTION_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-
-                        <select
-                            value={statusFilter}
-                            onChange={(e) =>
-                                setStatusFilter(e.target.value as StatusFilter)
-                            }
-                            aria-label="Filter status log"
-                            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                        >
-                            {STATUS_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={handleResetFilters}
-                            disabled={!hasActiveFilters}
-                            className="h-9 rounded-xl border-slate-200 text-xs text-slate-700 hover:border-sky-300 hover:text-sky-700 disabled:opacity-50"
-                        >
-                            <RotateCcw
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                            />
-                            <span>Reset Filter</span>
-                        </Button>
-                    </div>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-500">
-                    <span className="tabular-nums">
-                        Menampilkan{' '}
-                        <strong className="font-semibold text-slate-900">
-                            {filteredLogs.length}
-                        </strong>{' '}
-                        dari{' '}
-                        <strong className="font-semibold text-slate-900">
-                            {logs.length}
-                        </strong>{' '}
-                        log terbaru
-                    </span>
-                    {hasActiveFilters && (
-                        <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
-                            Filter aktif
-                        </span>
-                    )}
-                </div>
-            </section>
-
-            {/* Audit Trail Table */}
+            {/* Unified Table Card: Command Header + Audit Trail Table */}
             <section
                 aria-label="Tabel audit trail otomatisasi"
                 className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
             >
+                {/* Unified Command Header */}
+                <div className="border-b border-slate-200 px-4 py-3">
+                    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="relative flex-1 lg:max-w-sm">
+                            <Search
+                                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                                aria-hidden="true"
+                            />
+                            <Input
+                                type="search"
+                                value={searchQuery}
+                                onChange={(e) =>
+                                    handleSearchChange(e.target.value)
+                                }
+                                placeholder="Cari kode pesanan atau endpoint..."
+                                aria-label="Cari log otomatisasi"
+                                className="h-8 rounded-lg border-slate-200 pl-8 text-xs"
+                            />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                value={directionFilter}
+                                onChange={(e) =>
+                                    handleDirectionFilterChange(
+                                        e.target.value as DirectionFilter,
+                                    )
+                                }
+                                aria-label="Filter arah webhook"
+                                className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                            >
+                                {DIRECTION_OPTIONS.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                value={statusFilter}
+                                onChange={(e) =>
+                                    handleStatusFilterChange(
+                                        e.target.value as StatusFilter,
+                                    )
+                                }
+                                aria-label="Filter status log"
+                                className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                            >
+                                {STATUS_OPTIONS.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {hasActiveFilters && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleResetFilters}
+                                    className="h-8 rounded-lg border-slate-200 px-2.5 text-xs text-sky-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                                >
+                                    <RotateCcw
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Reset Filter</span>
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Audit Trail Table / Empty State */}
                 {filteredLogs.length === 0 ? (
                     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
                         <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
@@ -456,85 +508,121 @@ export default function AdminAutomationLogsIndex({
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[920px] text-left text-sm">
-                            <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium tracking-wider text-slate-500 uppercase">
+                        <table className="w-full min-w-[920px] text-left text-[13px]">
+                            <thead className="border-b border-slate-200 bg-slate-50/80">
                                 <tr>
-                                    <th className="px-5 py-3">Waktu</th>
-                                    <th className="px-5 py-3">Arah</th>
-                                    <th className="px-5 py-3">Kode Pesanan</th>
-                                    <th className="px-5 py-3">Endpoint</th>
-                                    <th className="px-5 py-3 text-center">
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Waktu
+                                    </th>
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Arah
+                                    </th>
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Kode Pesanan
+                                    </th>
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Endpoint
+                                    </th>
+                                    <th className="px-4 py-2.5 text-center text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                                         HTTP
                                     </th>
-                                    <th className="px-5 py-3">Status</th>
-                                    <th className="px-5 py-3 text-right">
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Status
+                                    </th>
+                                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                                         Payload
                                     </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {filteredLogs.map((log) => (
-                                    <tr
-                                        key={log.id}
-                                        className="transition-colors hover:bg-slate-50/70"
-                                    >
-                                        <td className="px-5 py-3.5 align-middle text-xs whitespace-nowrap text-slate-600 tabular-nums">
-                                            {formatLogDateTime(log.created_at)}
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle whitespace-nowrap">
-                                            <DirectionBadge
-                                                direction={log.direction}
-                                            />
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle font-mono text-xs font-semibold text-slate-900 tabular-nums">
-                                            {log.order_code ?? '-'}
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle">
-                                            <p
-                                                title={log.endpoint}
-                                                className="max-w-[260px] truncate font-mono text-xs text-slate-700"
+                                {paginatedLogs.map((log) => {
+                                    const leftAccentClass =
+                                        log.status === 'success'
+                                            ? 'border-l-2 border-l-emerald-500'
+                                            : log.status === 'failed'
+                                              ? 'border-l-2 border-l-rose-500'
+                                              : 'border-l-2 border-l-slate-300';
+
+                                    return (
+                                        <tr
+                                            key={log.id}
+                                            className={`transition-colors ${
+                                                log.status === 'failed'
+                                                    ? 'hover:bg-rose-50/30'
+                                                    : 'hover:bg-sky-50/40'
+                                            }`}
+                                        >
+                                            <td
+                                                className={`${leftAccentClass} px-4 py-2.5 align-middle text-[11px] leading-tight whitespace-nowrap text-slate-500 tabular-nums`}
                                             >
-                                                {log.endpoint}
-                                            </p>
-                                            {log.error_message && (
-                                                <p className="mt-0.5 max-w-[260px] truncate text-[11px] text-rose-600">
-                                                    {log.error_message}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="px-5 py-3.5 text-center align-middle">
-                                            <HttpStatusBadge
-                                                status={log.response_status}
-                                            />
-                                        </td>
-                                        <td className="px-5 py-3.5 align-middle whitespace-nowrap">
-                                            <LogStatusBadge
-                                                status={log.status}
-                                            />
-                                        </td>
-                                        <td className="px-5 py-3.5 text-right align-middle">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    handleOpenInspector(log)
-                                                }
-                                                className="h-8 rounded-xl border-slate-200 px-3 text-xs font-medium text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
-                                            >
-                                                <Code2
-                                                    className="h-3.5 w-3.5"
-                                                    aria-hidden="true"
+                                                {formatLogDateTime(
+                                                    log.created_at,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle whitespace-nowrap">
+                                                <DirectionBadge
+                                                    direction={log.direction}
                                                 />
-                                                <span>Inspect Payload</span>
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ))}
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle font-mono text-xs leading-snug font-semibold text-slate-900 tabular-nums">
+                                                {log.order_code ?? '-'}
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle">
+                                                <p
+                                                    title={log.endpoint}
+                                                    className="max-w-[260px] truncate font-mono text-xs leading-snug text-slate-700"
+                                                >
+                                                    {log.endpoint}
+                                                </p>
+                                                {log.error_message && (
+                                                    <p className="mt-0.5 max-w-[260px] truncate text-[11px] leading-tight text-rose-600">
+                                                        {log.error_message}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-center align-middle">
+                                                <HttpStatusBadge
+                                                    status={log.response_status}
+                                                />
+                                            </td>
+                                            <td className="px-4 py-2.5 align-middle whitespace-nowrap">
+                                                <LogStatusBadge
+                                                    status={log.status}
+                                                />
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right align-middle">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        handleOpenInspector(log)
+                                                    }
+                                                    className="h-7 rounded-lg border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                                                >
+                                                    <Code2
+                                                        className="h-3.5 w-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Inspect Payload</span>
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
                 )}
+
+                <TablePagination
+                    currentPage={safeCurrentPage}
+                    totalItems={filteredLogs.length}
+                    pageSize={pageSize}
+                    onPageChange={setCurrentPage}
+                    onPageSizeChange={handlePageSizeChange}
+                    itemLabel="log"
+                />
             </section>
 
             {/* JSONB Payload Inspector Modal */}

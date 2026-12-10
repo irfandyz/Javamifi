@@ -20,6 +20,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
+import { Reveal } from '@/components/storefront/reveal';
 import GuestLayout from '@/layouts/guest-layout';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
@@ -374,7 +375,11 @@ function CheckoutContent({ product }: CheckoutPageProps) {
                     className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start"
                 >
                     {/* Left Column: Checkout Form (7 cols) */}
-                    <div className="space-y-6 lg:col-span-7">
+                    <Reveal
+                        variant="up"
+                        delayMs={0}
+                        className="space-y-6 lg:col-span-7"
+                    >
                         {/* Section 1: Data Pelanggan */}
                         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
                             <div className="flex items-center gap-3">
@@ -1034,196 +1039,204 @@ function CheckoutContent({ product }: CheckoutPageProps) {
                                 </p>
                             )}
                         </div>
-                    </div>
+                    </Reveal>
 
                     {/* Right Column: Sticky Order Summary (5 cols) */}
                     <aside className="lg:sticky lg:top-24 lg:col-span-5">
-                        <div className="rounded-2xl border border-t-2 border-slate-200 border-t-amber-400 bg-white p-6 shadow-xs sm:p-7">
-                            <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-                                Ringkasan Pesanan
-                            </h2>
+                        <Reveal variant="scale" delayMs={100}>
+                            <div className="rounded-2xl border border-t-2 border-slate-200 border-t-amber-400 bg-white p-6 shadow-xs sm:p-7">
+                                <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+                                    Ringkasan Pesanan
+                                </h2>
 
-                            {/* Product Info */}
-                            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    {isDigital ? (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">
-                                            <Smartphone
-                                                className="h-3.5 w-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            <span>Java eSIM</span>
-                                        </span>
-                                    ) : isJavasim ? (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-                                            <Cpu
-                                                className="h-3.5 w-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            <span>JavaSIM</span>
-                                        </span>
-                                    ) : (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0C1E35] px-2.5 py-0.5 text-xs font-medium text-white">
-                                            <Wifi
-                                                className="h-3.5 w-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            <span>Pocket WiFi</span>
-                                        </span>
-                                    )}
-
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
-                                        <span>{scopeLabel}</span>
-                                        <span aria-hidden="true">&bull;</span>
-                                        <span className="font-mono font-semibold text-slate-900">
-                                            {countryCode}
-                                        </span>
-                                    </span>
-                                </div>
-
-                                <h3 className="mt-3 text-base font-semibold tracking-tight text-slate-900">
-                                    {product.name}
-                                </h3>
-                                <p className="mt-1 text-xs text-slate-600">
-                                    Destinasi: {product.country} &bull; Kuota:{' '}
-                                    {product.quota_label}
-                                </p>
-                                {product.specs?.coverage_summary && (
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        Cakupan:{' '}
-                                        {product.specs.coverage_summary}
-                                    </p>
-                                )}
-                            </div>
-
-                            {/* Pricing Breakdown */}
-                            <dl className="mt-5 space-y-3 text-sm">
-                                <div className="flex items-center justify-between gap-4">
-                                    <dt className="text-slate-600 tabular-nums">
-                                        {isPackage
-                                            ? `1 × Paket (${validityDays} Hari)`
-                                            : `${formatIdr(product.price_per_day_idr)} × ${durationDays} hari`}
-                                    </dt>
-                                    <dd className="font-medium text-slate-900 tabular-nums">
-                                        {formatIdr(subtotalIdr)}
-                                    </dd>
-                                </div>
-
-                                {hasDeposit && depositIdr > 0 && (
-                                    <div className="flex items-center justify-between gap-4">
-                                        <dt className="text-slate-600">
-                                            Deposit Perangkat
-                                        </dt>
-                                        <dd className="tabular-nums">
-                                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 tabular-nums">
-                                                <ShieldCheck
+                                {/* Product Info */}
+                                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        {isDigital ? (
+                                            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">
+                                                <Smartphone
                                                     className="h-3.5 w-3.5"
                                                     aria-hidden="true"
                                                 />
-                                                <span>
-                                                    {formatIdr(depositIdr)}{' '}
-                                                    Refundable
-                                                </span>
+                                                <span>Java eSIM</span>
                                             </span>
-                                        </dd>
-                                    </div>
-                                )}
+                                        ) : isJavasim ? (
+                                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                                                <Cpu
+                                                    className="h-3.5 w-3.5"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>JavaSIM</span>
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0C1E35] px-2.5 py-0.5 text-xs font-medium text-white">
+                                                <Wifi
+                                                    className="h-3.5 w-3.5"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>Pocket WiFi</span>
+                                            </span>
+                                        )}
 
-                                <div className="border-t border-slate-200 pt-3.5">
-                                    <div className="flex items-baseline justify-between gap-4">
-                                        <dt className="text-base font-semibold text-slate-900">
-                                            Total Bayar (IDR)
-                                        </dt>
-                                        <dd className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
-                                            {formatIdr(totalIdr)}
-                                        </dd>
-                                    </div>
-                                </div>
-                            </dl>
-
-                            {/* Deposit / Physical / Instant Note */}
-                            {hasDeposit ? (
-                                <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
-                                    <ShieldCheck
-                                        className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
-                                        aria-hidden="true"
-                                    />
-                                    <p>
-                                        Deposit flat{' '}
-                                        <span className="font-semibold tabular-nums">
-                                            Rp 500.000
-                                        </span>{' '}
-                                        bersifat <em>refundable</em> penuh dan
-                                        dikembalikan setelah unit Pocket WiFi
-                                        dikembalikan dalam kondisi baik.
-                                    </p>
-                                </div>
-                            ) : isJavasim ? (
-                                <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700">
-                                    <Truck
-                                        className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
-                                        aria-hidden="true"
-                                    />
-                                    <p>
-                                        Kartu SIM fisik prabayar beli putus —
-                                        bebas deposit dan tanpa pengembalian
-                                        kartu. Dikirim H-1 atau diambil langsung
-                                        di Booth Bandara Soekarno-Hatta 24 Jam.
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-xs leading-relaxed text-sky-900">
-                                    <Zap
-                                        className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
-                                        aria-hidden="true"
-                                    />
-                                    <p>
-                                        Tanpa ongkos kirim fisik. Kode QR
-                                        aktivasi eSIM diterbitkan otomatis ke
-                                        email dan halaman tracking segera
-                                        setelah pembayaran terverifikasi.
-                                    </p>
-                                </div>
-                            )}
-
-                            {/* Submit CTA */}
-                            <button
-                                type="submit"
-                                disabled={isSubmitting}
-                                className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-5 text-sm font-semibold text-[#0C1E35] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_20px_-6px_rgba(245,158,11,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:from-amber-200 hover:to-amber-300 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:outline-none disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-65"
-                            >
-                                {isSubmitting ? (
-                                    <>
-                                        <Loader2
-                                            className="h-4 w-4 animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                        <span>Menyiapkan pembayaran...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>
-                                            Buat Pesanan &amp; Lanjut Bayar
+                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
+                                            <span>{scopeLabel}</span>
+                                            <span aria-hidden="true">
+                                                &bull;
+                                            </span>
+                                            <span className="font-mono font-semibold text-slate-900">
+                                                {countryCode}
+                                            </span>
                                         </span>
-                                        <ArrowRight
-                                            className="h-4 w-4"
+                                    </div>
+
+                                    <h3 className="mt-3 text-base font-semibold tracking-tight text-slate-900">
+                                        {product.name}
+                                    </h3>
+                                    <p className="mt-1 text-xs text-slate-600">
+                                        Destinasi: {product.country} &bull;
+                                        Kuota: {product.quota_label}
+                                    </p>
+                                    {product.specs?.coverage_summary && (
+                                        <p className="mt-1 text-xs text-slate-500">
+                                            Cakupan:{' '}
+                                            {product.specs.coverage_summary}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {/* Pricing Breakdown */}
+                                <dl className="mt-5 space-y-3 text-sm">
+                                    <div className="flex items-center justify-between gap-4">
+                                        <dt className="text-slate-600 tabular-nums">
+                                            {isPackage
+                                                ? `1 × Paket (${validityDays} Hari)`
+                                                : `${formatIdr(product.price_per_day_idr)} × ${durationDays} hari`}
+                                        </dt>
+                                        <dd className="font-medium text-slate-900 tabular-nums">
+                                            {formatIdr(subtotalIdr)}
+                                        </dd>
+                                    </div>
+
+                                    {hasDeposit && depositIdr > 0 && (
+                                        <div className="flex items-center justify-between gap-4">
+                                            <dt className="text-slate-600">
+                                                Deposit Perangkat
+                                            </dt>
+                                            <dd className="tabular-nums">
+                                                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 tabular-nums">
+                                                    <ShieldCheck
+                                                        className="h-3.5 w-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>
+                                                        {formatIdr(depositIdr)}{' '}
+                                                        Refundable
+                                                    </span>
+                                                </span>
+                                            </dd>
+                                        </div>
+                                    )}
+
+                                    <div className="border-t border-slate-200 pt-3.5">
+                                        <div className="flex items-baseline justify-between gap-4">
+                                            <dt className="text-base font-semibold text-slate-900">
+                                                Total Bayar (IDR)
+                                            </dt>
+                                            <dd className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+                                                {formatIdr(totalIdr)}
+                                            </dd>
+                                        </div>
+                                    </div>
+                                </dl>
+
+                                {/* Deposit / Physical / Instant Note */}
+                                {hasDeposit ? (
+                                    <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
+                                        <ShieldCheck
+                                            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
                                             aria-hidden="true"
                                         />
-                                    </>
+                                        <p>
+                                            Deposit flat{' '}
+                                            <span className="font-semibold tabular-nums">
+                                                Rp 500.000
+                                            </span>{' '}
+                                            bersifat <em>refundable</em> penuh
+                                            dan dikembalikan setelah unit Pocket
+                                            WiFi dikembalikan dalam kondisi
+                                            baik.
+                                        </p>
+                                    </div>
+                                ) : isJavasim ? (
+                                    <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700">
+                                        <Truck
+                                            className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
+                                            aria-hidden="true"
+                                        />
+                                        <p>
+                                            Kartu SIM fisik prabayar beli putus
+                                            — bebas deposit dan tanpa
+                                            pengembalian kartu. Dikirim H-1 atau
+                                            diambil langsung di Booth Bandara
+                                            Soekarno-Hatta 24 Jam.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-xs leading-relaxed text-sky-900">
+                                        <Zap
+                                            className="mt-0.5 h-4 w-4 shrink-0 text-sky-700"
+                                            aria-hidden="true"
+                                        />
+                                        <p>
+                                            Tanpa ongkos kirim fisik. Kode QR
+                                            aktivasi eSIM diterbitkan otomatis
+                                            ke email dan halaman tracking segera
+                                            setelah pembayaran terverifikasi.
+                                        </p>
+                                    </div>
                                 )}
-                            </button>
 
-                            <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
-                                <ShieldCheck
-                                    className="h-4 w-4 shrink-0 text-sky-700"
-                                    aria-hidden="true"
-                                />
-                                <span>
-                                    Total final diverifikasi server-to-server
-                                    melalui DOKU Checkout.
-                                </span>
-                            </p>
-                        </div>
+                                {/* Submit CTA */}
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-5 text-sm font-semibold text-[#0C1E35] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_20px_-6px_rgba(245,158,11,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:from-amber-200 hover:to-amber-300 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:outline-none disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-65"
+                                >
+                                    {isSubmitting ? (
+                                        <>
+                                            <Loader2
+                                                className="h-4 w-4 animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                            <span>
+                                                Menyiapkan pembayaran...
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span>
+                                                Buat Pesanan &amp; Lanjut Bayar
+                                            </span>
+                                            <ArrowRight
+                                                className="h-4 w-4"
+                                                aria-hidden="true"
+                                            />
+                                        </>
+                                    )}
+                                </button>
+
+                                <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
+                                    <ShieldCheck
+                                        className="h-4 w-4 shrink-0 text-sky-700"
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        Total final diverifikasi
+                                        server-to-server melalui DOKU Checkout.
+                                    </span>
+                                </p>
+                            </div>
+                        </Reveal>
                     </aside>
                 </form>
             </section>

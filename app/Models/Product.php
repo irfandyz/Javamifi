@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\StorefrontCacheService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,20 @@ use Illuminate\Support\Carbon;
 ])]
 class Product extends Model
 {
+    /**
+     * Register model event hooks for storefront catalog cache invalidation.
+     */
+    protected static function booted(): void
+    {
+        static::saved(static function (): void {
+            app(StorefrontCacheService::class)->forgetProducts();
+        });
+
+        static::deleted(static function (): void {
+            app(StorefrontCacheService::class)->forgetProducts();
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *

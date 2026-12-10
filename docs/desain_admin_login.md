@@ -123,35 +123,111 @@ Acuan wajib yang dipatuhi:
 
 ---
 
-## Bab 4 — Live Auto-Refresh & Polish 4 Halaman Admin
+## Bab 4 — Live Auto-Refresh & Elevasi Konten, Tabel & Visualisasi Admin CMS
 
-1. **Live Auto-Polling (`usePoll` dari `@inertiajs/react`):**
-   - Terapkan `usePoll(10000)` pada:
-     - `resources/js/pages/admin/dashboard.tsx` (metrik & 5 pesanan terbaru)
-     - `resources/js/pages/admin/orders/index.tsx` (daftar pesanan; modal detail membaca data terbaru secara reaktif)
-     - `resources/js/pages/admin/automation-logs/index.tsx` (daftar log & metrik)
-   - Tampilkan indikator status tenang di header/subtitle atau di samping filter: titik hijau berdenyut halus + teks `Sinkronisasi Otomatis (10 dtk)`.
-2. **Polish Visual Halaman Admin:**
-   - **Dashboard (`admin/dashboard.tsx`):** 4 Kartu KPI bersih dengan garis aksen atas tipis (`border-t-2 border-t-sky-600` / `emerald-500` / `amber-400`), angka `tabular-nums` tegas, serta *Quick Overview Cards* untuk Katalog Produk & Status Pemrosesan.
-   - **Produk (`admin/products/index.tsx`):** Segmented filter tab di atas tabel (`Semua`, `Pocket WiFi`, `Java eSIM`, `JavaSIM`, `Aktif`, `Nonaktif`), tabel bersih dengan header `bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500`.
-   - **Pesanan (`admin/orders/index.tsx`):** Filter bar menyatu (*Command Bar* ringan), tabel lebar penuh tanpa himpitan sidebar, dan modal detail pesanan yang lega.
-   - **Log Otomatisasi (`admin/automation-logs/index.tsx`):** 3 kartu metrik ringkas + filter `direction` / `status` + JSONB Payload Inspector.
+### 4.1 Live Auto-Polling (`usePoll` dari `@inertiajs/react`)
+- Terapkan `usePoll(10000)` pada:
+  - `resources/js/pages/admin/dashboard.tsx` (metrik & 5 pesanan terbaru)
+  - `resources/js/pages/admin/orders/index.tsx` (daftar pesanan; modal detail membaca `orders.find((o) => o.id === selectedOrderId)` secara reaktif)
+  - `resources/js/pages/admin/automation-logs/index.tsx` (daftar log & metrik)
+- Gunakan komponen reusable `resources/js/components/admin/live-sync-indicator.tsx`: titik hijau `bg-emerald-500` berdenyut lembut (`animate-ping`) + teks `Sinkronisasi otomatis` di slot `actions` header halaman.
+
+### 4.2 Elevasi Dashboard (`resources/js/pages/admin/dashboard.tsx`)
+Untuk memecah kesan statis 4 kotak putih yang seragam, Dashboard ditingkatkan dengan hierarki visual berikut:
+1. **Featured Maritime Revenue Card:**
+   - Kartu KPI ke-4 (**Total Pendapatan (IDR)**) ditampilkan sebagai kartu aksen utama berlatar Deep Maritime Navy (`bg-[#0C1E35] text-white border-[#0C1E35]`) dengan ikon beraksen emas (`bg-amber-400/15 text-amber-300 border-amber-400/30`), angka `Sora` besar `tabular-nums`, dan teks keterangan `text-sky-200/80`.
+   - 3 Kartu KPI lainnya (`Total Pesanan`, `Pesanan Terbayar (PAID)`, `Terpenuhi (FULFILLED)`) mempertahankan surface `#FFFFFF` dengan garis aksen atas tipis (`border-t-2 border-t-sky-600`, `border-t-emerald-500`, `border-t-teal-500`) dan `tabular-nums`.
+2. **Operational Conversion & Fulfillment Progress Strip:**
+   - Tambahkan blok visualisasi progres ringan (pure CSS progress bar tanpa library chart berat) yang menampilkan 2 metrik rasio secara langsung dengan `tabular-nums`:
+     - **Rasio Pembayaran (`Payment Rate`):** `(metrics.paid_orders / metrics.total_orders) × 100%` dengan progress bar `bg-emerald-500`.
+     - **Rasio Pemenuhan (`Fulfillment Rate`):** `(metrics.fulfilled_orders / metrics.paid_orders) × 100%` dengan progress bar `bg-sky-600`.
+   - **Guard Division-by-Zero & Clamping:** Jika `metrics.total_orders === 0`, `Payment Rate` wajib mengembalikan `0%` (bukan `NaN%`); jika `metrics.paid_orders === 0`, `Fulfillment Rate` wajib mengembalikan `0%` (bukan `NaN%`). Kedua nilai rasio wajib di-*clamp* pada rentang `0–100%` sebelum dirender ke teks maupun lebar progress bar.
+3. **Tabel "5 Pesanan Terbaru" yang Lebih Hidup & Cross-Navigation:**
+   - Gunakan komponen modular `InitialsAvatar` (`h-8 w-8 rounded-full` dengan 2 huruf inisial, mis. `NV`) di samping nama pelanggan (`customer_name`).
+   - **Cross-Navigation ke Manajemen Pesanan:** Baris dapat di-hover dengan aksen lembut (`hover:bg-sky-50/40`) dan klik pada baris atau `order_code` langsung mengarahkan ke `/admin/orders?q={order_code}` menggunakan **Wayfinder** + query param `q` (tanpa URL *hardcoded*) agar admin langsung melihat detail transaksi terkait.
+
+### 4.3 Unified Surface Table & Visual Row Anchors (Produk, Pesanan, Log Otomatisasi)
+Untuk menghilangkan kesan "spreadsheet datar" dan memotong jarak kosong antar kotak, seluruh halaman tabel menggunakan pola **Unified Table Card** (filter/command bar menyatu di bagian atas satu wadah `rounded-2xl border border-slate-200 bg-white shadow-xs` yang dipisahkan `border-b border-slate-200` dengan tabel):
+
+1. **Manajemen Produk (`resources/js/pages/admin/products/index.tsx`):**
+   - **Unified Command Header:** Segmented filter tab (`Semua`, `Pocket WiFi`, `Java eSIM`, `JavaSIM`, `Aktif`, `Nonaktif`) + input pencarian + ringkasan jumlah hasil menyatu di atas tabel.
+   - **Product Type Icon Tile (`ProductTypeTile`, `h-10 w-10 rounded-xl`):** Di kolom pertama setiap baris produk, tampilkan kotak ikon khas per pilar agar katalog terbaca instan:
+     - `esim`: `bg-sky-50 text-sky-700 border-sky-200` (`Smartphone`)
+     - `pocket_wifi`: `bg-[#0C1E35] text-amber-300 border-[#0C1E35]` (`Wifi`)
+     - `javasim`: `bg-amber-50 text-amber-800 border-amber-200` (`Cpu`)
+   - Header tabel seragam: `bg-slate-50/80 text-xs font-medium uppercase tracking-wider text-slate-500`.
+
+2. **Manajemen Pesanan (`resources/js/pages/admin/orders/index.tsx`):**
+   - **Quick-Filter Operasional:** Di bagian atas *Unified Command Header*, sediakan segmented tabs dengan *counter badge* `tabular-nums` untuk mempercepat triase operasional:
+     - `Semua` (seluruh pesanan)
+     - `Menunggu Bayar` (`payment_status === 'PENDING'`)
+     - `Perlu Perhatian` (`payment_status === 'PAID' && fulfillment_status !== 'FULFILLED'`)
+     - `Selesai` (`fulfillment_status === 'FULFILLED'`)
+   - **Unified Command Header & Deep-Link `?q=`:** Search bar + filter `Pembayaran` + filter `Pemenuhan` + tombol `Reset Filter` + status jumlah pesanan menyatu di atas tabel. Saat inisialisasi state `searchQuery`, baca parameter query `?q=` dari URL agar *deep-link* dari tabel *5 Pesanan Terbaru* di Dashboard langsung menyaring daftar pesanan.
+   - **Visual Row Anchors:**
+     - **Initials Avatar** (`InitialsAvatar`, `h-8 w-8 rounded-full`) di kolom Pelanggan agar daftar pesanan mudah dipindai.
+     - **Quick Copy `order_code`:** Tombol salin kecil (`Copy` / `Check`) langsung di samping `order_code` pada baris tabel. Handler `onClick` wajib memanggil `e.stopPropagation()` agar aksi salin tidak memicu pembukaan modal detail pesanan.
+     - **Delivery Method Pill:** Indikator ringkas metode pengiriman (`Digital` / `Airport Pickup` / `Home Delivery`) dengan ikon Lucide (`Zap` / `MapPin` / `Truck`) pada baris tabel.
+     - **Transparansi Deposit `Pocket WiFi`:** Pada baris dengan `deposit_idr > 0`, tampilkan sub-label halus berformat `tabular-nums` tepat di bawah nominal `total_idr` (mis. `+ Deposit Rp 500.000` dengan `text-[11px] text-slate-500`) agar rincian deposit *refundable* langsung terlihat di tabel.
+   - **Visual Order Timeline Stepper (`OrderTimelineStepper`) di Modal Detail Pesanan:**
+     - Tambahkan *4-step horizontal timeline* di bagian atas modal detail pesanan yang reaktif terhadap `usePoll(10000)` agar admin langsung melihat posisi alur transaksi:
+       1. `Order Dibuat` (selalu selesai — hijau)
+       2. `Pembayaran DOKU` (hijau jika `PAID`, amber jika `PENDING`, merah jika `EXPIRED`/`FAILED`)
+       3. `Otomatisasi n8n` (hijau jika `FULFILLED`, amber jika `PROCESSING`, merah jika `FAILED`, netral jika `WAITING`)
+       4. `Selesai / Fulfilled` (hijau jika `FULFILLED` & memiliki `fulfillment_code`)
+   - **Cross-Navigation ke Log Otomatisasi:** Di dalam modal detail pesanan, tampilkan tombol/tautan `Lihat {automation_logs_count} Log Webhook` (dengan ikon `ArrowRight` dari Lucide React) menuju `/admin/automation-logs?q={order_code}` via **Wayfinder** + query param `q`, memanfaatkan field `automation_logs_count` yang sudah ada di kontrak `AdminOrderItem`.
+
+3. **Log Otomatisasi (`resources/js/pages/admin/automation-logs/index.tsx`):**
+   - **3 Kartu Metrik Ringkas** dengan aksen garis atas tipis (`border-t-2 border-t-sky-600`, `border-t-emerald-500`, `border-t-rose-500`) agar serasi dengan Dashboard.
+   - **Unified Command Header & Deep-Link `?q=`:** Menyatu dengan tabel audit trail. Saat inisialisasi state `searchQuery`, baca parameter query `?q=` dari URL agar *deep-link* dari Modal Detail Pesanan langsung menyaring log untuk `order_code` terkait.
+   - **Standarisasi Label Dropdown Filter Arah:** Seluruh opsi filter `direction` wajib menggunakan label manusiawi yang konsisten dengan `DirectionBadge` (bukan nilai `snake_case` mentah):
+     - `inbound_doku` → `Inbound DOKU`
+     - `outbound_n8n` → `Outbound n8n`
+     - `inbound_callback` → `Inbound Callback`
+     - `inbound_midtrans` → `Inbound Midtrans`
+   - **HTTP Status Code Pill Semantik:** Tampilkan nilai `response_status` sebagai pill semantik dengan `tabular-nums`:
+     - `2xx` (`200–299`): aksen emerald (`bg-emerald-50 text-emerald-700 border-emerald-200`)
+     - `4xx` / `5xx` (`>= 400`): aksen rose (`bg-rose-50 text-rose-700 border-rose-200`)
+     - `null`: aksen slate netral (`bg-slate-100 text-slate-500 border-slate-200`, mis. `—`)
+   - **Left Status Accent Bar pada Baris Tabel:** Setiap baris memiliki penanda visual sisi kiri (`border-l-2 border-l-emerald-500` untuk `success`, `border-l-2 border-l-rose-500` untuk `failed`) agar kegagalan webhook langsung mencolok saat memindai daftar log.
+
+### 4.4 Komponen Modular Admin (`resources/js/components/admin/`)
+Untuk menjaga kode halaman tetap ringkas dan konsisten sesuai prinsip *reusable components* pada `.agents/rules/javamifi-antislop-ui.md`, seluruh elemen visual baru Fase 2 dipisahkan ke komponen TypeScript eksplisit di `resources/js/components/admin/` (melengkapi `live-sync-indicator.tsx` dari Fase 1):
+- `resources/js/components/admin/initials-avatar.tsx`: Avatar lingkaran `h-8 w-8 rounded-full` yang mengekstrak 2 huruf inisial dari `customer_name`, digunakan ulang di `dashboard.tsx` dan `orders/index.tsx`.
+- `resources/js/components/admin/product-type-tile.tsx`: Kotak ikon produk `h-10 w-10 rounded-xl` berbasis `ProductType` (`esim` → `Smartphone`, `pocket_wifi` → `Wifi`, `javasim` → `Cpu` dari Lucide React) dengan palet warna masing-masing pilar.
+- `resources/js/components/admin/order-timeline-stepper.tsx`: *4-step horizontal visual timeline* untuk modal detail pesanan yang menerima data status dari `AdminOrderItem` (`payment_status`, `fulfillment_status`, `fulfillment_code`) dan ikut terbarui secara reaktif saat `usePoll(10000)` berjalan.
 
 ---
 
 ## Bab 5 — Peta File & Checklist QA
 
 ### File yang Terlibat (Seluruhnya Frontend — Nol Sentuhan Backend/Tests)
+- `resources/js/app.tsx`
 - `resources/js/pages/auth/login.tsx`
 - `resources/js/layouts/admin-layout.tsx`
+- `resources/js/components/admin/live-sync-indicator.tsx`
+- `resources/js/components/admin/initials-avatar.tsx`
+- `resources/js/components/admin/product-type-tile.tsx`
+- `resources/js/components/admin/order-timeline-stepper.tsx`
 - `resources/js/pages/admin/dashboard.tsx`
 - `resources/js/pages/admin/products/index.tsx`
 - `resources/js/pages/admin/orders/index.tsx`
 - `resources/js/pages/admin/automation-logs/index.tsx`
 
 ### Checklist QA Visual
-1. [ ] Sidebar kiri pada Admin CMS benar-benar hilang; seluruh navigasi Admin berada di Topbar `#0C1E35`.
-2. [ ] Logo `/assets/image/javamifi-logo.png` tampil tajam di Topbar Admin maupun Panel Kiri Halaman Login.
-3. [ ] Halaman `/login` tampil modern 2 kolom (*Split-Screen*) di desktop dan tetap rapi di mobile (`375px`), serta login Fortify (`admin@javamifi.com` / `password`) tetap langsung mengarah ke `/admin/dashboard`.
-4. [ ] `usePoll(10000)` berjalan di `dashboard`, `orders`, dan `automation-logs` tanpa mengganggu interaksi modal/filter.
-5. [ ] `npm run types:check` dan `npm run build` lulus tanpa error.
+
+#### Fase 1 — Topbar-Only Workspace, Split Login & Live Polling *(Selesai)*
+1. [x] Sidebar kiri pada Admin CMS benar-benar hilang; seluruh navigasi Admin berada di Topbar `#0C1E35`.
+2. [x] Logo `/assets/image/javamifi-logo.png` tampil tajam di Topbar Admin maupun Panel Kiri Halaman Login.
+3. [x] Halaman `/login` tampil modern 2 kolom (*Split-Screen*) di desktop dan tetap rapi di mobile (`375px`), serta login Fortify (`admin@javamifi.com` / `password`) tetap langsung mengarah ke `/admin/dashboard`.
+4. [x] `usePoll(10000)` berjalan di `dashboard`, `orders`, dan `automation-logs` tanpa mengganggu interaksi modal/filter.
+5. [x] `npm run types:check` dan `npm run build` lulus tanpa error.
+
+#### Fase 2 — Elevasi Konten, Tabel & Visualisasi Admin CMS *(Selesai)*
+6. [x] Kartu **Total Pendapatan (IDR)** di Dashboard tampil sebagai *Featured Navy Card* (`#0C1E35`) + *Operational Conversion & Fulfillment Progress Strip* tampil akurat (`tabular-nums`) dengan *guard division-by-zero* (mengembalikan `0%`, bukan `NaN%`, dan *clamp* `0–100%` saat `total_orders === 0` atau `paid_orders === 0`).
+7. [x] Cross-navigation bekerja dua arah secara mulus via Wayfinder + query `?q=`: klik baris/kode di tabel *5 Pesanan Terbaru* Dashboard mengarah ke `/admin/orders?q={order_code}` dengan `searchQuery` terisi otomatis, dan tombol `Lihat {automation_logs_count} Log Webhook` di modal detail Pesanan mengarah ke `/admin/automation-logs?q={order_code}` dengan `searchQuery` terisi otomatis.
+8. [x] Filter bar dan tabel pada `products`, `orders`, dan `automation-logs` menyatu dalam *Unified Table Card* serta memakai komponen modular `InitialsAvatar`, `ProductTypeTile`, dan `OrderTimelineStepper`.
+9. [x] Halaman `orders` menampilkan **Quick-Filter Operasional** (`Semua`, `Menunggu Bayar`, `Perlu Perhatian`, `Selesai`) dengan *counter badge* `tabular-nums`, tombol *Quick Copy `order_code`* memakai `e.stopPropagation()` (tidak membuka modal), *Delivery Method Pill*, serta sub-label transparansi deposit `+ Deposit Rp 500.000` (`tabular-nums`) pada baris dengan `deposit_idr > 0`.
+10. [x] *4-Step Visual Order Timeline Stepper* tampil di atas modal detail Pesanan dan ikut terbarui reaktif saat `usePoll(10000)` berjalan.
+11. [x] Halaman `automation-logs` menampilkan label dropdown filter arah manusiawi konsisten dengan `DirectionBadge` (`Inbound DOKU`, `Outbound n8n`, `Inbound Callback`, `Inbound Midtrans`), **HTTP Status Code Pill** semantik (`2xx` emerald, `4xx/5xx` rose, `null` slate) dengan `tabular-nums`, serta *Left Status Accent Bar* pada setiap baris.
+12. [x] `npm run types:check` dan `npm run build` kembali lulus bersih tanpa error.

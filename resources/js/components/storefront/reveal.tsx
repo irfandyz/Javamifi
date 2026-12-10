@@ -1,11 +1,36 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+export type RevealVariant = 'up' | 'left' | 'right' | 'scale';
+
 interface RevealProps {
     children: ReactNode;
+    variant?: RevealVariant;
     delayMs?: number;
     className?: string;
 }
+
+const VARIANT_CLASSES: Record<
+    RevealVariant,
+    { hidden: string; visible: string }
+> = {
+    up: {
+        hidden: 'translate-y-6 opacity-0',
+        visible: 'translate-y-0 opacity-100',
+    },
+    left: {
+        hidden: '-translate-x-6 opacity-0',
+        visible: 'translate-x-0 opacity-100',
+    },
+    right: {
+        hidden: 'translate-x-6 opacity-0',
+        visible: 'translate-x-0 opacity-100',
+    },
+    scale: {
+        hidden: 'scale-[0.97] translate-y-3 opacity-0',
+        visible: 'scale-100 translate-y-0 opacity-100',
+    },
+};
 
 function prefersReducedMotion(): boolean {
     if (typeof window === 'undefined' || !window.matchMedia) {
@@ -15,16 +40,34 @@ function prefersReducedMotion(): boolean {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function Reveal({ children, delayMs = 0, className }: RevealProps) {
+export function Reveal({
+    children,
+    variant = 'up',
+    delayMs = 0,
+    className,
+}: RevealProps) {
     const containerRef = useRef<HTMLDivElement>(null);
-    const [reducedMotion] = useState<boolean>(() => prefersReducedMotion());
-    const [isVisible, setIsVisible] = useState<boolean>(
-        () => reducedMotion || typeof IntersectionObserver === 'undefined',
-    );
+    const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+    const [isVisible, setIsVisible] = useState<boolean>(false);
+    const variantClasses = VARIANT_CLASSES[variant];
 
     useEffect(() => {
         if (isVisible) {
             return;
+        }
+
+        if (
+            prefersReducedMotion() ||
+            typeof IntersectionObserver === 'undefined'
+        ) {
+            const rafId = window.requestAnimationFrame(() => {
+                setReducedMotion(prefersReducedMotion());
+                setIsVisible(true);
+            });
+
+            return () => {
+                window.cancelAnimationFrame(rafId);
+            };
         }
 
         const element = containerRef.current;
@@ -43,7 +86,8 @@ export function Reveal({ children, delayMs = 0, className }: RevealProps) {
                 }
             },
             {
-                threshold: 0.12,
+                threshold: 0.1,
+                rootMargin: '0px 0px -60px 0px',
             },
         );
 
@@ -63,10 +107,8 @@ export function Reveal({ children, delayMs = 0, className }: RevealProps) {
                     : undefined
             }
             className={cn(
-                'transition-all duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transform-none motion-reduce:transition-none',
-                isVisible
-                    ? 'translate-y-0 opacity-100'
-                    : 'translate-y-5 opacity-0',
+                'transition-all duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:translate-x-0 motion-reduce:translate-y-0 motion-reduce:scale-100 motion-reduce:transform-none motion-reduce:opacity-100 motion-reduce:transition-none',
+                isVisible ? variantClasses.visible : variantClasses.hidden,
                 className,
             )}
         >

@@ -27,5 +27,6 @@ class DatabaseSeeder extends Seeder
         ])->save();
 
         $this->call(ProductSeeder::class);
+        $this->call(ArticleSeeder::class);
     }
 }

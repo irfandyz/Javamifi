@@ -3,19 +3,31 @@ import {
     Activity,
     AlertCircle,
     CheckCircle2,
+    ChevronDown,
     ExternalLink,
     LayoutDashboard,
     LogOut,
     Menu,
+    Newspaper,
     Package,
     ShieldCheck,
     ShoppingBag,
     X,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { InitialsAvatar } from '@/components/admin/initials-avatar';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { home, logout } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
+import { index as articlesIndex } from '@/routes/admin/articles';
 import { index as automationLogsIndex } from '@/routes/admin/automation-logs';
 import { index as ordersIndex } from '@/routes/admin/orders';
 import { index as productsIndex } from '@/routes/admin/products';
@@ -55,6 +67,12 @@ const NAV_ITEMS = [
         icon: ShoppingBag,
     },
     {
+        label: "What's New",
+        href: articlesIndex,
+        matchPrefix: '/admin/articles',
+        icon: Newspaper,
+    },
+    {
         label: 'Log Otomatisasi',
         href: automationLogsIndex,
         matchPrefix: '/admin/automation-logs',
@@ -82,6 +100,28 @@ export default function AdminLayout({
         setDismissedFlash(null);
     }, [flashKey]);
 
+    useEffect(() => {
+        setMobileMenuOpen(false);
+    }, [currentUrl]);
+
+    useEffect(() => {
+        if (!mobileMenuOpen) {
+            return;
+        }
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setMobileMenuOpen(false);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [mobileMenuOpen]);
+
     const visibleSuccess =
         flash?.success && dismissedFlash !== flashKey ? flash.success : null;
     const visibleError =
@@ -105,10 +145,18 @@ export default function AdminLayout({
 
     return (
         <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900 antialiased">
+            {mobileMenuOpen && (
+                <div
+                    aria-hidden="true"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="fixed inset-0 z-30 bg-slate-950/45 lg:hidden"
+                />
+            )}
+
             {/* Sticky Dark Maritime Topbar */}
             <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0C1E35] text-white shadow-lg shadow-slate-950/15">
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                    {/* Left: Brand Logo + Admin CMS Pill */}
+                    {/* Left: Brand Logo + Admin CMS Identity Pill */}
                     <Link
                         href={adminDashboard()}
                         className="inline-flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:outline-none"
@@ -118,9 +166,10 @@ export default function AdminLayout({
                             alt="JavaMifi"
                             className="h-7 w-auto object-contain sm:h-8"
                         />
-                        <span className="inline-flex shrink-0 items-center rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-amber-300 uppercase">
-                            Admin CMS
-                        </span>
+                        <span
+                            aria-hidden="true"
+                            className="h-5 w-px bg-white/15"
+                        />
                     </Link>
 
                     {/* Center: Floating Segmented Navigation Pill (Desktop) */}
@@ -136,8 +185,9 @@ export default function AdminLayout({
                                 <Link
                                     key={item.matchPrefix}
                                     href={item.href()}
+                                    aria-current={active ? 'page' : undefined}
                                     className={cn(
-                                        'inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:outline-none',
+                                        'inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:outline-none',
                                         active
                                             ? 'bg-sky-600 font-semibold text-white shadow-xs'
                                             : 'font-medium text-slate-300 hover:bg-white/10 hover:text-white',
@@ -159,43 +209,99 @@ export default function AdminLayout({
                         })}
                     </nav>
 
-                    {/* Right: Workspace Controls & Mobile Trigger */}
-                    <div className="flex shrink-0 items-center gap-2.5">
-                        <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 xl:inline-flex">
-                            <ShieldCheck
-                                className="h-3.5 w-3.5 text-sky-300"
-                                aria-hidden="true"
-                            />
-                            <span className="max-w-[140px] truncate">
-                                {auth.user.name}
-                            </span>
-                        </span>
+                    {/* Right: Unified Admin Account Dropdown & Mobile Trigger */}
+                    <div className="flex shrink-0 items-center gap-2">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label="Menu akun admin"
+                                    className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 py-1 pr-3 pl-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-sky-400/50 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:outline-none lg:inline-flex"
+                                >
+                                    <InitialsAvatar
+                                        name={auth.user.name}
+                                        className="h-7 w-7 border-sky-400/35 bg-sky-500/20 text-sky-100"
+                                    />
+                                    <span className="hidden max-w-[130px] truncate xl:inline">
+                                        {auth.user.name}
+                                    </span>
+                                    <ChevronDown
+                                        className="h-3.5 w-3.5 text-slate-400"
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </DropdownMenuTrigger>
 
-                        <a
-                            href={home.url()}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-400/50 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:outline-none lg:inline-flex"
-                        >
-                            <ExternalLink
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                            />
-                            <span>Storefront</span>
-                        </a>
+                            <DropdownMenuContent
+                                align="end"
+                                sideOffset={8}
+                                className="w-64 rounded-2xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl"
+                            >
+                                <DropdownMenuLabel className="px-2.5 py-2 font-normal">
+                                    <div className="flex items-center gap-2.5">
+                                        <InitialsAvatar
+                                            name={auth.user.name}
+                                            className="h-8 w-8"
+                                        />
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-xs font-semibold text-slate-900">
+                                                {auth.user.name}
+                                            </p>
+                                            <p className="truncate text-[11px] text-slate-500">
+                                                {auth.user.email}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                                        <ShieldCheck
+                                            className="h-3 w-3"
+                                            aria-hidden="true"
+                                        />
+                                        <span>Administrator</span>
+                                    </span>
+                                </DropdownMenuLabel>
 
-                        <button
-                            type="button"
-                            onClick={handleLogout}
-                            disabled={loggingOut}
-                            className="hidden items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 hover:text-white focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:opacity-60 lg:inline-flex"
-                        >
-                            <LogOut
-                                className="h-3.5 w-3.5 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <span>{loggingOut ? 'Keluar...' : 'Keluar'}</span>
-                        </button>
+                                <DropdownMenuSeparator className="my-1 bg-slate-100" />
+
+                                <DropdownMenuItem
+                                    asChild
+                                    className="cursor-pointer rounded-xl px-2.5 py-2 text-xs font-medium text-slate-700 focus:bg-sky-50 focus:text-sky-700"
+                                >
+                                    <a
+                                        href={home.url()}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        <ExternalLink
+                                            className="h-3.5 w-3.5 text-slate-400"
+                                            aria-hidden="true"
+                                        />
+                                        <span>Buka Storefront</span>
+                                    </a>
+                                </DropdownMenuItem>
+
+                                <DropdownMenuSeparator className="my-1 bg-slate-100" />
+
+                                <DropdownMenuItem
+                                    disabled={loggingOut}
+                                    onSelect={(event) => {
+                                        event.preventDefault();
+                                        handleLogout();
+                                    }}
+                                    className="cursor-pointer rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+                                >
+                                    <LogOut
+                                        className="h-3.5 w-3.5 text-rose-500"
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        {loggingOut
+                                            ? 'Keluar...'
+                                            : 'Keluar dari Admin'}
+                                    </span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
 
                         <button
                             type="button"
@@ -221,16 +327,25 @@ export default function AdminLayout({
                 {mobileMenuOpen && (
                     <div className="border-t border-white/10 bg-[#091729] lg:hidden">
                         <div className="mx-auto max-w-7xl space-y-3 px-4 py-4 sm:px-6">
-                            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200">
-                                <ShieldCheck
-                                    className="h-4 w-4 shrink-0 text-sky-300"
-                                    aria-hidden="true"
+                            <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200">
+                                <InitialsAvatar
+                                    name={auth.user.name}
+                                    className="h-7 w-7 border-sky-400/35 bg-sky-500/20 text-sky-100"
                                 />
-                                <span className="truncate font-medium">
-                                    {auth.user.name}
-                                </span>
-                                <span className="ml-auto truncate text-slate-400">
-                                    {auth.user.email}
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate font-semibold text-white">
+                                        {auth.user.name}
+                                    </p>
+                                    <p className="truncate text-[11px] text-slate-400">
+                                        {auth.user.email}
+                                    </p>
+                                </div>
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                                    <ShieldCheck
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Admin</span>
                                 </span>
                             </div>
 
@@ -248,6 +363,9 @@ export default function AdminLayout({
                                         <Link
                                             key={item.matchPrefix}
                                             href={item.href()}
+                                            aria-current={
+                                                active ? 'page' : undefined
+                                            }
                                             onClick={() =>
                                                 setMobileMenuOpen(false)
                                             }
@@ -313,13 +431,13 @@ export default function AdminLayout({
 
             {/* Page Header Strip */}
             <div className="border-b border-slate-200 bg-white">
-                <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+                <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
                     <div className="min-w-0">
-                        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+                        <h1 className="font-display text-xl font-bold tracking-tight text-slate-900">
                             {title}
                         </h1>
                         {subtitle && (
-                            <p className="mt-1 text-sm text-slate-500">
+                            <p className="mt-0.5 text-sm text-slate-500">
                                 {subtitle}
                             </p>
                         )}
@@ -334,7 +452,7 @@ export default function AdminLayout({
             </div>
 
             {/* Body Workspace */}
-            <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 lg:px-8">
                 {visibleSuccess && (
                     <div
                         role="status"

@@ -1,29 +1,15 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
-import {
-    formatIdr,
-    isPackageProduct,
-    type ProductItem,
-} from '@/types/storefront';
 
 export interface HeroWorldMapProps {
-    products: ProductItem[];
-    highlightedDestination: string | null;
-    onHoverDestination: (destination: string | null) => void;
-    onSelectDestination: (destination: string) => void;
     className?: string;
 }
 
 interface MapDestination {
     readonly code: string;
-    readonly city: string;
-    readonly label: string;
-    readonly query: string;
     readonly lon: number;
     readonly lat: number;
     readonly curveLift: number;
-    readonly tooltipAlign: 'left' | 'right' | 'center';
-    readonly codePositionClass: string;
 }
 
 const VIEWBOX_WIDTH = 1000;
@@ -46,58 +32,33 @@ const ORIGIN_HUB = {
 const DESTINATIONS: readonly MapDestination[] = [
     {
         code: 'TYO',
-        city: 'Tokyo',
-        label: 'Jepang',
-        query: 'Jepang',
         lon: 139.69,
         lat: 35.68,
         curveLift: 58,
-        tooltipAlign: 'right',
-        codePositionClass: 'left-full top-1/2 ml-0.5 -translate-y-1/2',
     },
     {
         code: 'ICN',
-        city: 'Seoul',
-        label: 'Korea Selatan',
-        query: 'Korea Selatan',
         lon: 126.98,
         lat: 37.57,
         curveLift: 50,
-        tooltipAlign: 'right',
-        codePositionClass: '-top-4 left-1/2 -translate-x-1/2',
     },
     {
         code: 'SIN',
-        city: 'Singapura',
-        label: 'Asia Tenggara',
-        query: 'Asia Tenggara',
         lon: 103.82,
         lat: 1.35,
         curveLift: 24,
-        tooltipAlign: 'left',
-        codePositionClass: 'right-full top-1/2 mr-0.5 -translate-y-1/2',
     },
     {
         code: 'CDG',
-        city: 'Paris',
-        label: 'Eropa',
-        query: 'Eropa',
         lon: 2.35,
         lat: 48.86,
         curveLift: 112,
-        tooltipAlign: 'center',
-        codePositionClass: '-top-4 left-1/2 -translate-x-1/2',
     },
     {
         code: 'JED',
-        city: 'Makkah',
-        label: 'Arab Saudi',
-        query: 'Arab Saudi',
         lon: 39.83,
         lat: 21.42,
         curveLift: 68,
-        tooltipAlign: 'center',
-        codePositionClass: '-top-4 left-1/2 -translate-x-1/2',
     },
 ] as const;
 
@@ -344,14 +305,20 @@ function isPointInPolygon(
     return inside;
 }
 
-function buildWorldDotsPath(): string {
+function buildWorldDotsPaths(): { basePath: string; focusPath: string } {
     const projectedPolygons = CONTINENT_POLYGONS.map((poly) =>
         poly.map(([lon, lat]) => project(lon, lat)),
     );
+    const focalPoints: [number, number][] = [
+        project(ORIGIN_HUB.lon, ORIGIN_HUB.lat),
+        ...DESTINATIONS.map((dest) => project(dest.lon, dest.lat)),
+    ];
 
     const step = 11.5;
-    const radius = 1.65;
-    const segments: string[] = [];
+    const radius = 1.8;
+    const focusRadius = 96;
+    const baseSegments: string[] = [];
+    const focusSegments: string[] = [];
 
     for (let y = 26; y <= VIEWBOX_HEIGHT - 22; y += step) {
         for (let x = 24; x <= VIEWBOX_WIDTH - 20; x += step) {
@@ -362,18 +329,31 @@ function buildWorldDotsPath(): string {
             if (isLand) {
                 const cx = Number(x.toFixed(1));
                 const cy = Number(y.toFixed(1));
-                segments.push(
-                    `M${cx - radius},${cy}a${radius},${radius} 0 1,0 ${radius * 2},0a${radius},${radius} 0 1,0 -${radius * 2},0`,
+                const dotSegment = `M${cx - radius},${cy}a${radius},${radius} 0 1,0 ${radius * 2},0a${radius},${radius} 0 1,0 -${radius * 2},0`;
+                const isNearHub = focalPoints.some(
+                    ([fx, fy]) => Math.hypot(cx - fx, cy - fy) <= focusRadius,
                 );
+
+                if (isNearHub) {
+                    focusSegments.push(dotSegment);
+                } else {
+                    baseSegments.push(dotSegment);
+                }
             }
         }
     }
 
-    return segments.join('');
+    return {
+        basePath: baseSegments.join(''),
+        focusPath: focusSegments.join(''),
+    };
 }
 
-const WORLD_DOTS_PATH = buildWorldDotsPath();
+const { basePath: WORLD_DOTS_BASE_PATH, focusPath: WORLD_DOTS_FOCUS_PATH } =
+    buildWorldDotsPaths();
 const [ORIGIN_X, ORIGIN_Y] = project(ORIGIN_HUB.lon, ORIGIN_HUB.lat);
+const ORIGIN_LEFT_PCT = (ORIGIN_X / VIEWBOX_WIDTH) * 100;
+const ORIGIN_TOP_PCT = (ORIGIN_Y / VIEWBOX_HEIGHT) * 100;
 
 function buildFlightArcPath(
     startX: number,
@@ -388,13 +368,18 @@ function buildFlightArcPath(
     return `M ${startX} ${startY} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${endX} ${endY}`;
 }
 
-export function HeroWorldMap({
-    products,
-    highlightedDestination,
-    onHoverDestination,
-    onSelectDestination,
-    className,
-}: HeroWorldMapProps) {
+const DESTINATION_NODES = DESTINATIONS.map((dest) => {
+    const [x, y] = project(dest.lon, dest.lat);
+
+    return {
+        ...dest,
+        x,
+        y,
+        arcPath: buildFlightArcPath(ORIGIN_X, ORIGIN_Y, x, y, dest.curveLift),
+    };
+});
+
+export function HeroWorldMap({ className }: HeroWorldMapProps) {
     const parallaxContainerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -437,297 +422,120 @@ export function HeroWorldMap({
         };
     }, []);
 
-    const destinationNodes = useMemo(() => {
-        return DESTINATIONS.map((dest) => {
-            const [x, y] = project(dest.lon, dest.lat);
-            const queryLower = dest.query.toLowerCase();
-
-            const matchingProducts = products.filter((product) => {
-                const searchable = [
-                    product.name,
-                    product.country,
-                    product.quota_label,
-                    product.specs?.coverage_summary ?? '',
-                    product.specs?.network ?? '',
-                ]
-                    .join(' ')
-                    .toLowerCase();
-
-                return searchable.includes(queryLower);
-            });
-
-            const cheapestProduct =
-                matchingProducts.length > 0
-                    ? matchingProducts.reduce((min, curr) =>
-                          curr.price_per_day_idr < min.price_per_day_idr
-                              ? curr
-                              : min,
-                      )
-                    : null;
-
-            return {
-                ...dest,
-                x,
-                y,
-                leftPct: (x / VIEWBOX_WIDTH) * 100,
-                topPct: (y / VIEWBOX_HEIGHT) * 100,
-                arcPath: buildFlightArcPath(
-                    ORIGIN_X,
-                    ORIGIN_Y,
-                    x,
-                    y,
-                    dest.curveLift,
-                ),
-                minPriceFormatted: cheapestProduct
-                    ? formatIdr(cheapestProduct.price_per_day_idr)
-                    : null,
-                minPriceUnit: cheapestProduct
-                    ? isPackageProduct(cheapestProduct)
-                        ? '/paket'
-                        : '/hari'
-                    : '/hari',
-            };
-        });
-    }, [products]);
-
-    const originLeftPct = (ORIGIN_X / VIEWBOX_WIDTH) * 100;
-    const originTopPct = (ORIGIN_Y / VIEWBOX_HEIGHT) * 100;
-
     return (
         <div
             ref={parallaxContainerRef}
+            aria-hidden="true"
             className={cn(
-                'relative will-change-transform select-none',
+                'pointer-events-none relative z-10 w-full will-change-transform select-none',
                 className,
             )}
         >
-            <div className="relative aspect-[2/1] w-full">
-                {/* Dotted World Map & Flight Arcs SVG */}
-                <svg
-                    viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-                    fill="none"
-                    aria-hidden="true"
-                    className="h-full w-full overflow-visible"
-                >
-                    {/* Subtle Equatorial & Meridian Hairlines */}
-                    <g stroke="#BAE6FD" strokeOpacity="0.08" strokeWidth="1">
-                        <line x1="20" y1="260" x2="980" y2="260" />
-                        <line x1="20" y1="150" x2="980" y2="150" />
-                        <line x1="20" y1="370" x2="980" y2="370" />
-                    </g>
+            {/* Frameless World Map Container */}
+            <div className="relative w-full">
+                {/* Ambient Radial Glow behind Asia & Jakarta (CGK) Hub */}
+                <div
+                    className="pointer-events-none absolute -inset-6"
+                    style={{
+                        background: `radial-gradient(56% 58% at 72% 48%, rgba(56, 189, 248, 0.14) 0%, rgba(56, 189, 248, 0) 70%), radial-gradient(28% 34% at ${ORIGIN_LEFT_PCT.toFixed(1)}% ${ORIGIN_TOP_PCT.toFixed(1)}%, rgba(251, 191, 36, 0.08) 0%, rgba(251, 191, 36, 0) 72%)`,
+                    }}
+                />
 
-                    {/* Editorial Dotted Continents */}
-                    <path
-                        d={WORLD_DOTS_PATH}
-                        fill="#BAE6FD"
-                        fillOpacity="0.24"
-                    />
+                {/* Dotted World Map Canvas */}
+                <div className="relative z-20 aspect-[2/1] w-full">
+                    {/* Dotted World Map & Flight Arcs SVG */}
+                    <svg
+                        viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
+                        fill="none"
+                        className="h-full w-full overflow-visible"
+                    >
+                        {/* Subtle Equatorial & Meridian Hairlines */}
+                        <g stroke="#7DD3FC" strokeOpacity="0.1" strokeWidth="1">
+                            <line x1="20" y1="260" x2="980" y2="260" />
+                            <line x1="20" y1="150" x2="980" y2="150" />
+                            <line x1="20" y1="370" x2="980" y2="370" />
+                        </g>
 
-                    {/* Flight Arcs from Jakarta (CGK) */}
-                    {destinationNodes.map((dest, index) => {
-                        const isHighlighted =
-                            highlightedDestination === dest.query;
-                        const hasOtherHighlight =
-                            highlightedDestination !== null && !isHighlighted;
+                        {/* Editorial Dotted Continents */}
+                        <path
+                            d={WORLD_DOTS_BASE_PATH}
+                            fill="#7DD3FC"
+                            fillOpacity="0.38"
+                        />
+                        <path
+                            d={WORLD_DOTS_FOCUS_PATH}
+                            fill="#38BDF8"
+                            fillOpacity="0.62"
+                        />
 
-                        return (
+                        {/* Flight Arcs from Jakarta (CGK) */}
+                        {DESTINATION_NODES.map((dest, index) => (
                             <g key={dest.code}>
-                                {/* Base faint trajectory */}
+                                {/* Base trajectory */}
                                 <path
                                     d={dest.arcPath}
-                                    stroke={
-                                        isHighlighted ? '#FBBF24' : '#BAE6FD'
-                                    }
-                                    strokeOpacity={
-                                        isHighlighted
-                                            ? 0.5
-                                            : hasOtherHighlight
-                                              ? 0.1
-                                              : 0.2
-                                    }
-                                    strokeWidth={isHighlighted ? 2 : 1.1}
-                                    className="transition-all duration-300"
+                                    stroke="#38BDF8"
+                                    strokeOpacity={0.24}
+                                    strokeWidth={1.2}
                                 />
 
                                 {/* Animated dashed flight path */}
                                 <path
                                     d={dest.arcPath}
-                                    stroke={
-                                        isHighlighted ? '#FDE047' : '#7DD3FC'
-                                    }
-                                    strokeOpacity={
-                                        isHighlighted
-                                            ? 1
-                                            : hasOtherHighlight
-                                              ? 0.2
-                                              : 0.55
-                                    }
-                                    strokeWidth={isHighlighted ? 2.4 : 1.4}
+                                    stroke="#FBBF24"
+                                    strokeOpacity={0.78}
+                                    strokeWidth={1.6}
                                     strokeDasharray="5 7"
-                                    className="animate-flight-dash transition-all duration-300"
+                                    className="animate-flight-dash"
                                     style={{
                                         animationDelay: `${-index * 3.2}s`,
                                     }}
                                 />
                             </g>
-                        );
-                    })}
+                        ))}
 
-                    {/* Origin Hub: Jakarta (CGK) */}
-                    <g>
-                        <circle
-                            cx={ORIGIN_X}
-                            cy={ORIGIN_Y}
-                            r="11"
-                            fill="#FBBF24"
-                            fillOpacity="0.3"
-                            className="animate-beacon-pulse"
-                        />
-                        <circle
-                            cx={ORIGIN_X}
-                            cy={ORIGIN_Y}
-                            r="5"
-                            fill="#FBBF24"
-                            stroke="#FFFFFF"
-                            strokeWidth="1.6"
-                        />
-                    </g>
+                        {/* Origin Hub: Jakarta (CGK) */}
+                        <g>
+                            <circle
+                                cx={ORIGIN_X}
+                                cy={ORIGIN_Y}
+                                r="11"
+                                fill="#FBBF24"
+                                fillOpacity="0.35"
+                                className="animate-beacon-pulse"
+                            />
+                            <circle
+                                cx={ORIGIN_X}
+                                cy={ORIGIN_Y}
+                                r="5"
+                                fill="#FBBF24"
+                                stroke="#FFFFFF"
+                                strokeWidth="1.8"
+                            />
+                        </g>
 
-                    {/* Destination Pin Dots inside SVG (crisp vector anchors) */}
-                    {destinationNodes.map((dest) => {
-                        const isHighlighted =
-                            highlightedDestination === dest.query;
-
-                        return (
+                        {/* Destination Pin Dots inside SVG (crisp vector anchors) */}
+                        {DESTINATION_NODES.map((dest) => (
                             <g key={`${dest.code}-dot`}>
                                 <circle
                                     cx={dest.x}
                                     cy={dest.y}
-                                    r={isHighlighted ? 12 : 7}
-                                    fill={isHighlighted ? '#FBBF24' : '#38BDF8'}
-                                    fillOpacity={isHighlighted ? 0.35 : 0.16}
-                                    className="transition-all duration-200"
+                                    r={7.5}
+                                    fill="#38BDF8"
+                                    fillOpacity={0.22}
                                 />
                                 <circle
                                     cx={dest.x}
                                     cy={dest.y}
-                                    r={isHighlighted ? 5.2 : 3.6}
-                                    fill={isHighlighted ? '#FFFFFF' : '#7DD3FC'}
-                                    stroke={
-                                        isHighlighted ? '#FBBF24' : '#38BDF8'
-                                    }
-                                    strokeWidth={isHighlighted ? 2.2 : 1.2}
-                                    className="transition-all duration-200"
+                                    r={3.8}
+                                    fill="#FFFFFF"
+                                    stroke="#38BDF8"
+                                    strokeWidth={1.8}
                                 />
                             </g>
-                        );
-                    })}
-                </svg>
-
-                {/* Jakarta (CGK) Origin Label (Desktop) */}
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute hidden -translate-x-1/2 translate-y-2.5 lg:block"
-                    style={{
-                        left: `${originLeftPct}%`,
-                        top: `${originTopPct}%`,
-                    }}
-                >
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-[#0C1E35]/90 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-amber-200">
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                        CGK
-                    </span>
+                        ))}
+                    </svg>
                 </div>
-
-                {/* Interactive Destination Pins & Floating Tooltips (Desktop) */}
-                {destinationNodes.map((dest) => {
-                    const isHighlighted = highlightedDestination === dest.query;
-
-                    const tooltipPositionClass =
-                        dest.tooltipAlign === 'right'
-                            ? 'right-0 translate-x-2'
-                            : dest.tooltipAlign === 'left'
-                              ? 'left-0 -translate-x-2'
-                              : 'left-1/2 -translate-x-1/2';
-
-                    return (
-                        <div
-                            key={`${dest.code}-interactive`}
-                            className="absolute hidden -translate-x-1/2 -translate-y-1/2 lg:block"
-                            style={{
-                                left: `${dest.leftPct}%`,
-                                top: `${dest.topPct}%`,
-                                zIndex: isHighlighted ? 30 : 10,
-                            }}
-                        >
-                            <button
-                                type="button"
-                                onMouseEnter={() =>
-                                    onHoverDestination(dest.query)
-                                }
-                                onMouseLeave={() => onHoverDestination(null)}
-                                onFocus={() => onHoverDestination(dest.query)}
-                                onBlur={() => onHoverDestination(null)}
-                                onClick={() => onSelectDestination(dest.query)}
-                                aria-label={`Filter paket ${dest.label} (${dest.city})`}
-                                className={cn(
-                                    'group relative flex h-7 w-7 items-center justify-center rounded-full transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-1 focus-visible:ring-offset-[#0C1E35] focus-visible:outline-none',
-                                    isHighlighted
-                                        ? 'scale-110'
-                                        : 'hover:scale-110',
-                                )}
-                            >
-                                <span className="sr-only">
-                                    {dest.city} ({dest.code})
-                                </span>
-
-                                {/* Compact IATA Tag */}
-                                <span
-                                    aria-hidden="true"
-                                    className={cn(
-                                        'pointer-events-none absolute font-mono text-[10px] font-medium tracking-wider whitespace-nowrap transition-colors duration-200',
-                                        dest.codePositionClass,
-                                        isHighlighted
-                                            ? 'text-amber-300'
-                                            : 'text-sky-200/60 group-hover:text-amber-300',
-                                    )}
-                                >
-                                    {dest.code}
-                                </span>
-                            </button>
-
-                            {/* Floating Tooltip on Hover / Synced Chip Hover */}
-                            <div
-                                role="tooltip"
-                                className={cn(
-                                    'pointer-events-none absolute bottom-full mb-3 rounded-lg border border-amber-400/45 bg-[#0C1E35]/95 px-2.5 py-1.5 text-left whitespace-nowrap shadow-md transition-all duration-200',
-                                    tooltipPositionClass,
-                                    isHighlighted
-                                        ? 'translate-y-0 opacity-100'
-                                        : 'translate-y-1 opacity-0',
-                                )}
-                            >
-                                <div className="flex items-center gap-1.5 text-xs font-medium text-white">
-                                    <span className="font-mono text-[10px] font-semibold text-amber-300">
-                                        {dest.code}
-                                    </span>
-                                    <span>{dest.label}</span>
-                                    {dest.minPriceFormatted && (
-                                        <>
-                                            <span className="text-amber-300/60">
-                                                &bull;
-                                            </span>
-                                            <span className="font-semibold text-amber-300 tabular-nums">
-                                                Mulai {dest.minPriceFormatted}
-                                                {dest.minPriceUnit}
-                                            </span>
-                                        </>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    );
-                })}
             </div>
         </div>
     );

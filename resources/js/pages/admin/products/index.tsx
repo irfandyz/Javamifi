@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     AlertTriangle,
     Cpu,
@@ -7,13 +7,15 @@ import {
     Pencil,
     Plus,
     Power,
+    RotateCcw,
     Search,
     Smartphone,
     Trash2,
     Wifi,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ProductFormModal } from '@/components/admin/product-form-modal';
+import { ProductTypeTile } from '@/components/admin/product-type-tile';
+import { TablePagination } from '@/components/admin/table-pagination';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -26,7 +28,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import AdminLayout from '@/layouts/admin-layout';
-import { destroy, toggle } from '@/routes/admin/products';
+import {
+    create as createProduct,
+    destroy,
+    edit as editProduct,
+    toggle,
+} from '@/routes/admin/products';
 import type { AdminProductItem, AdminProductsIndexProps } from '@/types/admin';
 import {
     formatIdr,
@@ -47,9 +54,8 @@ export default function AdminProductsIndex({
 }: AdminProductsIndexProps) {
     const [activeFilter, setActiveFilter] = useState<ProductFilter>('all');
     const [searchQuery, setSearchQuery] = useState('');
-    const [formOpen, setFormOpen] = useState(false);
-    const [editingProduct, setEditingProduct] =
-        useState<AdminProductItem | null>(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
     const [deletingProduct, setDeletingProduct] =
         useState<AdminProductItem | null>(null);
     const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -104,6 +110,45 @@ export default function AdminProductsIndex({
         });
     }, [products, activeFilter, searchQuery]);
 
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredProducts.length / pageSize),
+    );
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+
+    const paginatedProducts = useMemo(
+        () =>
+            filteredProducts.slice(
+                (safeCurrentPage - 1) * pageSize,
+                safeCurrentPage * pageSize,
+            ),
+        [filteredProducts, safeCurrentPage, pageSize],
+    );
+
+    const hasActiveFilters =
+        activeFilter !== 'all' || searchQuery.trim() !== '';
+
+    const handleFilterChange = (filter: ProductFilter) => {
+        setActiveFilter(filter);
+        setCurrentPage(1);
+    };
+
+    const handleSearchChange = (value: string) => {
+        setSearchQuery(value);
+        setCurrentPage(1);
+    };
+
+    const handlePageSizeChange = (size: number) => {
+        setPageSize(size);
+        setCurrentPage(1);
+    };
+
+    const resetFilters = () => {
+        setActiveFilter('all');
+        setSearchQuery('');
+        setCurrentPage(1);
+    };
+
     const filterTabs: Array<{
         key: ProductFilter;
         label: string;
@@ -116,16 +161,6 @@ export default function AdminProductsIndex({
         { key: 'active', label: 'Aktif', count: counts.active },
         { key: 'inactive', label: 'Nonaktif', count: counts.inactive },
     ];
-
-    const openCreateModal = () => {
-        setEditingProduct(null);
-        setFormOpen(true);
-    };
-
-    const openEditModal = (product: AdminProductItem) => {
-        setEditingProduct(product);
-        setFormOpen(true);
-    };
 
     const handleToggle = (product: AdminProductItem) => {
         setTogglingId(product.id);
@@ -160,73 +195,100 @@ export default function AdminProductsIndex({
             subtitle="Kelola katalog paket Java eSIM, Pocket WiFi & JavaSIM, tarif, dan visibilitas Storefront."
             actions={
                 <Button
-                    type="button"
-                    onClick={openCreateModal}
+                    asChild
                     className="rounded-xl bg-sky-700 text-white shadow-xs hover:bg-sky-600"
                 >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Tambah Produk</span>
+                    <Link href={createProduct.url()}>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>Tambah Produk</span>
+                    </Link>
                 </Button>
             }
         >
             <Head title="Manajemen Produk — Admin CMS" />
 
-            {/* Filter Bar + Search */}
-            <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
-                <div
-                    className="flex flex-wrap items-center gap-1.5"
-                    role="tablist"
-                    aria-label="Filter produk"
-                >
-                    {filterTabs.map((tab) => {
-                        const isSelected = activeFilter === tab.key;
+            {/* Unified Table Card: Command Header + Products Table */}
+            <section
+                aria-label="Daftar katalog produk"
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+            >
+                {/* Unified Command Header */}
+                <div className="border-b border-slate-200 px-4 py-3">
+                    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                        <div
+                            className="flex flex-wrap items-center gap-1.5"
+                            role="tablist"
+                            aria-label="Filter produk"
+                        >
+                            {filterTabs.map((tab) => {
+                                const isSelected = activeFilter === tab.key;
 
-                        return (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                role="tab"
-                                aria-selected={isSelected}
-                                onClick={() => setActiveFilter(tab.key)}
-                                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
-                                    isSelected
-                                        ? 'bg-[#0C1E35] text-white'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
-                                }`}
-                            >
-                                <span>{tab.label}</span>
-                                <span
-                                    className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                                        isSelected
-                                            ? 'bg-white/15 text-amber-300'
-                                            : 'bg-white text-slate-600'
-                                    }`}
+                                return (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={isSelected}
+                                        onClick={() =>
+                                            handleFilterChange(tab.key)
+                                        }
+                                        className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${
+                                            isSelected
+                                                ? 'bg-[#0C1E35] text-white'
+                                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
+                                        }`}
+                                    >
+                                        <span>{tab.label}</span>
+                                        <span
+                                            className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+                                                isSelected
+                                                    ? 'bg-white/15 text-amber-300'
+                                                    : 'bg-white text-slate-600'
+                                            }`}
+                                        >
+                                            {tab.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+                            <div className="relative w-full sm:w-64">
+                                <Search
+                                    className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                                    aria-hidden="true"
+                                />
+                                <Input
+                                    type="search"
+                                    value={searchQuery}
+                                    onChange={(e) =>
+                                        handleSearchChange(e.target.value)
+                                    }
+                                    placeholder="Cari nama, negara, kuota..."
+                                    aria-label="Cari produk"
+                                    className="h-8 rounded-lg border-slate-200 pl-8 text-xs"
+                                />
+                            </div>
+
+                            {hasActiveFilters && (
+                                <button
+                                    type="button"
+                                    onClick={resetFilters}
+                                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-sky-700 transition-colors hover:border-sky-300 hover:bg-sky-50"
                                 >
-                                    {tab.count}
-                                </span>
-                            </button>
-                        );
-                    })}
+                                    <RotateCcw
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Reset Filter</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
                 </div>
 
-                <div className="relative w-full lg:w-72">
-                    <Search
-                        className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        type="search"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Cari nama, negara, kuota..."
-                        aria-label="Cari produk"
-                        className="h-9 rounded-xl border-slate-200 pl-9 text-sm"
-                    />
-                </div>
-            </section>
-
-            {/* Products Table */}
-            <section className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+                {/* Products Table / Empty State */}
                 {filteredProducts.length === 0 ? (
                     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
                         <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
@@ -244,21 +306,22 @@ export default function AdminProductsIndex({
                         </p>
                         {products.length === 0 ? (
                             <Button
-                                type="button"
-                                onClick={openCreateModal}
+                                asChild
                                 className="mt-4 rounded-xl bg-sky-700 text-white hover:bg-sky-600"
                             >
-                                <Plus className="h-4 w-4" aria-hidden="true" />
-                                <span>Tambah Produk Pertama</span>
+                                <Link href={createProduct.url()}>
+                                    <Plus
+                                        className="h-4 w-4"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Tambah Produk Pertama</span>
+                                </Link>
                             </Button>
                         ) : (
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => {
-                                    setActiveFilter('all');
-                                    setSearchQuery('');
-                                }}
+                                onClick={resetFilters}
                                 className="mt-4 rounded-xl border-slate-200"
                             >
                                 Reset Filter
@@ -267,27 +330,31 @@ export default function AdminProductsIndex({
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[860px] text-left text-sm">
-                            <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium tracking-wider text-slate-500 uppercase">
+                        <table className="w-full min-w-[860px] text-left text-[13px]">
+                            <thead className="border-b border-slate-200 bg-slate-50/80">
                                 <tr>
-                                    <th className="px-5 py-3">Produk</th>
-                                    <th className="px-5 py-3">
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Produk
+                                    </th>
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                                         Tipe & Wilayah
                                     </th>
-                                    <th className="px-5 py-3 text-right">
+                                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                                         Tarif & Deposit
                                     </th>
-                                    <th className="px-5 py-3 text-center">
+                                    <th className="px-4 py-2.5 text-center text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                                         Pesanan
                                     </th>
-                                    <th className="px-5 py-3">Status</th>
-                                    <th className="px-5 py-3 text-right">
+                                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                                        Status
+                                    </th>
+                                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                                         Aksi
                                     </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {filteredProducts.map((product) => {
+                                {paginatedProducts.map((product) => {
                                     const isToggling =
                                         togglingId === product.id;
                                     const isPackage = isPackageProduct(product);
@@ -295,30 +362,39 @@ export default function AdminProductsIndex({
                                     return (
                                         <tr
                                             key={product.id}
-                                            className="transition-colors hover:bg-slate-50/70"
+                                            className="transition-colors hover:bg-sky-50/40"
                                         >
-                                            <td className="px-5 py-4">
-                                                <p className="font-semibold text-slate-900">
-                                                    {product.name}
-                                                </p>
-                                                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                                                    <span>
-                                                        {product.quota_label}
-                                                    </span>
-                                                    <span aria-hidden="true">
-                                                        •
-                                                    </span>
-                                                    <span className="font-mono text-[11px] text-slate-400">
-                                                        /{product.slug}
-                                                    </span>
+                                            <td className="px-4 py-2.5 align-middle">
+                                                <div className="flex items-center gap-2.5">
+                                                    <ProductTypeTile
+                                                        type={product.type}
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <p className="text-[13px] leading-snug font-semibold text-slate-900">
+                                                            {product.name}
+                                                        </p>
+                                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] leading-tight text-slate-500">
+                                                            <span>
+                                                                {
+                                                                    product.quota_label
+                                                                }
+                                                            </span>
+                                                            <span aria-hidden="true">
+                                                                •
+                                                            </span>
+                                                            <span className="font-mono text-[11px] text-slate-400">
+                                                                /{product.slug}
+                                                            </span>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </td>
 
-                                            <td className="px-5 py-4">
+                                            <td className="px-4 py-2.5 align-middle">
                                                 <div className="flex flex-col gap-1">
                                                     <div className="flex flex-wrap items-center gap-1.5">
                                                         <span
-                                                            className={`inline-flex w-fit items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                                                            className={`inline-flex w-fit items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-tight font-medium ${
                                                                 product.type ===
                                                                 'esim'
                                                                     ? 'border-sky-200 bg-sky-50 text-sky-700'
@@ -358,7 +434,7 @@ export default function AdminProductsIndex({
                                                         </span>
                                                         {product.specs
                                                             ?.tier && (
-                                                            <span className="inline-flex w-fit items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                                                            <span className="inline-flex w-fit items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-amber-800">
                                                                 {
                                                                     product
                                                                         .specs
@@ -367,9 +443,9 @@ export default function AdminProductsIndex({
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <span className="inline-flex items-center gap-1 text-xs text-slate-600">
+                                                    <span className="inline-flex items-center gap-1 text-[11px] leading-tight text-slate-500">
                                                         <Globe2
-                                                            className="h-3.5 w-3.5 text-slate-400"
+                                                            className="h-3 w-3 shrink-0 text-slate-400"
                                                             aria-hidden="true"
                                                         />
                                                         <span>
@@ -383,18 +459,18 @@ export default function AdminProductsIndex({
                                                 </div>
                                             </td>
 
-                                            <td className="px-5 py-4 text-right tabular-nums">
-                                                <p className="font-semibold text-slate-900">
+                                            <td className="px-4 py-2.5 text-right align-middle tabular-nums">
+                                                <p className="text-[13px] leading-snug font-semibold text-slate-900">
                                                     {formatIdr(
                                                         product.price_per_day_idr,
                                                     )}
-                                                    <span className="text-xs font-normal text-slate-500">
+                                                    <span className="text-[11px] font-normal text-slate-500">
                                                         {isPackage
                                                             ? '/paket'
                                                             : '/hari'}
                                                     </span>
                                                 </p>
-                                                <p className="mt-0.5 text-xs text-slate-500">
+                                                <p className="mt-0.5 text-[11px] leading-tight text-slate-500">
                                                     {isPackage
                                                         ? product.specs
                                                               ?.validity_days
@@ -407,15 +483,15 @@ export default function AdminProductsIndex({
                                                 </p>
                                             </td>
 
-                                            <td className="px-5 py-4 text-center">
-                                                <span className="inline-flex min-w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
+                                            <td className="px-4 py-2.5 text-center align-middle">
+                                                <span className="inline-flex min-w-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
                                                     {product.orders_count}
                                                 </span>
                                             </td>
 
-                                            <td className="px-5 py-4">
+                                            <td className="px-4 py-2.5 align-middle">
                                                 <span
-                                                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-tight font-medium ${
                                                         product.is_active
                                                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                                             : 'border-slate-200 bg-slate-100 text-slate-600'
@@ -437,24 +513,21 @@ export default function AdminProductsIndex({
                                                 </span>
                                             </td>
 
-                                            <td className="px-5 py-4">
+                                            <td className="px-4 py-2.5 align-middle">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            openEditModal(
-                                                                product,
-                                                            )
-                                                        }
+                                                    <Link
+                                                        href={editProduct.url(
+                                                            product.id,
+                                                        )}
                                                         title="Edit produk"
-                                                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-sky-300 hover:text-sky-700"
+                                                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-sky-300 hover:text-sky-700"
                                                     >
                                                         <Pencil
                                                             className="h-3.5 w-3.5"
                                                             aria-hidden="true"
                                                         />
                                                         <span>Edit</span>
-                                                    </button>
+                                                    </Link>
 
                                                     <button
                                                         type="button"
@@ -469,7 +542,7 @@ export default function AdminProductsIndex({
                                                                 ? 'Nonaktifkan produk'
                                                                 : 'Aktifkan produk'
                                                         }
-                                                        className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+                                                        className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-60 ${
                                                             product.is_active
                                                                 ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                                                                 : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
@@ -499,7 +572,7 @@ export default function AdminProductsIndex({
                                                         }
                                                         title="Hapus produk"
                                                         aria-label={`Hapus ${product.name}`}
-                                                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                                                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
                                                     >
                                                         <Trash2
                                                             className="h-3.5 w-3.5"
@@ -515,14 +588,16 @@ export default function AdminProductsIndex({
                         </table>
                     </div>
                 )}
-            </section>
 
-            {/* Create / Edit Modal */}
-            <ProductFormModal
-                open={formOpen}
-                onOpenChange={setFormOpen}
-                product={editingProduct}
-            />
+                <TablePagination
+                    currentPage={safeCurrentPage}
+                    totalItems={filteredProducts.length}
+                    pageSize={pageSize}
+                    onPageChange={setCurrentPage}
+                    onPageSizeChange={handlePageSizeChange}
+                    itemLabel="produk"
+                />
+            </section>
 
             {/* Delete Confirmation Modal */}
             <Dialog

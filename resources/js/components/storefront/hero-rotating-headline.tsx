@@ -134,7 +134,7 @@ export function HeroRotatingHeadline() {
     return (
         <div>
             <h1
-                className="animate-hero-enter mt-5 text-3xl leading-[1.15] font-bold tracking-tight text-white sm:text-4xl lg:text-[2.75rem]"
+                className="animate-hero-enter mt-5 font-display text-3xl leading-[1.15] font-bold tracking-tight text-white sm:text-4xl lg:text-[2.75rem]"
                 style={{ animationDelay: '80ms' }}
             >
                 <span className="block text-white">Internet Luar Negeri</span>
@@ -149,7 +149,7 @@ export function HeroRotatingHeadline() {
                 >
                     {displayedText}
                     {!reducedMotion && (
-                        <span className="animate-caret-blink ml-1 inline-block h-[0.95em] w-[2px] bg-amber-400 align-middle" />
+                        <span className="animate-caret-blink ml-1 inline-block h-[0.95em] w-[2.5px] bg-[#FFE600] align-middle" />
                     )}
                 </span>
             </h1>

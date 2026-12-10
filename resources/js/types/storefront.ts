@@ -33,6 +33,40 @@ export type ProductTier =
     | 'Regional';
 
 export type PricingMode = 'daily' | 'package';
+export type ArticleLayout = 'hero_top' | 'split_left' | 'split_right';
+
+export interface StorefrontArticleSummary {
+    id: number;
+    title: string;
+    slug: string;
+    category: string;
+    excerpt: string;
+    layout: ArticleLayout;
+    cover_image_url: string | null;
+    published_at: string | null;
+}
+
+export interface StorefrontArticleDetail extends StorefrontArticleSummary {
+    content: string;
+    is_published?: boolean;
+    updated_at?: string | null;
+}
+
+export interface StorefrontArticleShowProps {
+    article: StorefrontArticleDetail;
+    relatedArticles: StorefrontArticleSummary[];
+}
+
+export function getArticleLayoutLabel(layout: ArticleLayout): string {
+    switch (layout) {
+        case 'hero_top':
+            return 'Cover Atas';
+        case 'split_left':
+            return 'Gambar Kiri';
+        case 'split_right':
+            return 'Gambar Kanan';
+    }
+}
 
 export interface ProductSpecs {
     tier?: ProductTier | string;
@@ -73,6 +107,7 @@ export interface ProductItem {
 
 export interface StorefrontIndexProps {
     products: ProductItem[];
+    articles?: StorefrontArticleSummary[];
 }
 
 export interface ProductCategoryPageProps {
@@ -110,8 +145,8 @@ export interface OrderStatusPayload {
     payment_method: PaymentMethodCode | string | null;
     payment_details: OrderPaymentDetails | null;
     fulfillment_status: FulfillmentStatus;
-    fulfillment_code: string | null;
     paid_at: string | null;
+    masked_email: string;
 }
 
 export interface OrderStatusPageProps {

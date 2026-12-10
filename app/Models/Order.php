@@ -101,4 +101,74 @@ class Order extends Model
     {
         return $this->hasMany(AutomationLog::class);
     }
+
+    /**
+     * Return a privacy-masked version of the customer email for public status display.
+     */
+    public function maskedCustomerEmail(): string
+    {
+        $email = trim($this->customer_email);
+
+        if ($email === '' || ! str_contains($email, '@')) {
+            return '***';
+        }
+
+        [$local, $domain] = explode('@', $email, 2);
+        $localLength = mb_strlen($local);
+
+        if ($localLength <= 2) {
+            $visibleLocal = mb_substr($local, 0, 1).'***';
+        } else {
+            $visiblePrefix = mb_substr($local, 0, min(3, $localLength - 1));
+            $visibleLocal = $visiblePrefix.'***';
+        }
+
+        return "{$visibleLocal}@{$domain}";
+    }
+
+    /**
+     * Build the privacy-safe public status payload without exposing sensitive fulfillment codes or PII.
+     *
+     * @return array{
+     *     order_code: string,
+     *     product_name: string,
+     *     product_type: string,
+     *     country: string,
+     *     departure_date: string,
+     *     duration_days: int,
+     *     delivery_method: string,
+     *     subtotal_idr: int,
+     *     deposit_idr: int,
+     *     total_idr: int,
+     *     payment_status: string,
+     *     payment_method: string|null,
+     *     payment_details: array<string, mixed>|null,
+     *     fulfillment_status: string,
+     *     paid_at: string|null,
+     *     masked_email: string
+     * }
+     */
+    public function toPublicStatusArray(): array
+    {
+        $this->loadMissing('product');
+
+        return [
+            'order_code' => $this->order_code,
+            'product_name' => $this->product?->name ?? '',
+            'product_type' => $this->product_type,
+            'country' => $this->product?->country ?? '',
+            'departure_date' => $this->departure_date->format('Y-m-d'),
+            'duration_days' => $this->duration_days,
+            'delivery_method' => $this->delivery_method,
+            'subtotal_idr' => $this->subtotal_idr,
+            'deposit_idr' => $this->deposit_idr,
+            'total_idr' => $this->total_idr,
+            'payment_status' => $this->payment_status,
+            'payment_method' => $this->payment_method,
+            'payment_details' => $this->payment_status === 'PENDING' ? $this->payment_details : null,
+            'fulfillment_status' => $this->fulfillment_status,
+            'paid_at' => $this->paid_at?->toIso8601String(),
+            'masked_email' => $this->maskedCustomerEmail(),
+        ];
+    }
 }
