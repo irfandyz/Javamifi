@@ -1,6 +1,6 @@
-# JavaMifi Connect
+# JavaMifi
 
-**JavaMifi Connect** adalah aplikasi web *booking* konektivitas perjalanan internasional (**Pocket WiFi 4G/5G**, **Java eSIM**, dan **JavaSIM**) yang terdiri dari **Storefront (Guest Checkout)**, **Real-Time Order Tracking**, **Editorial CMS (What's New)**, **Admin CMS**, integrasi pembayaran **DOKU Checkout (Sandbox)**, serta otomatisasi *fulfillment* berbasis **n8n**.
+**JavaMifi** adalah aplikasi web *booking* konektivitas perjalanan internasional (**Pocket WiFi 4G/5G**, **Java eSIM**, dan **JavaSIM**) yang terdiri dari **Storefront (Guest Checkout)**, **Real-Time Order Tracking**, **Editorial CMS (What's New)**, **Admin CMS**, integrasi pembayaran **DOKU Checkout (Sandbox)**, serta otomatisasi *fulfillment* berbasis **n8n**.
 
 ---
 
@@ -70,8 +70,8 @@ app/
 1. **Clone repository & masuk ke direktori proyek:**
 
    ```bash
-   git clone <URL_REPOSITORY_GITHUB> javamifi-connect
-   cd javamifi-connect
+   git clone https://github.com/irfandyz/Javamifi.git
+   cd Javamifi
    ```
 
 2. **Install dependency PHP & JavaScript:**
