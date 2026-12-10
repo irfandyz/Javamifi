@@ -7,7 +7,6 @@ import {
     Calendar,
     CalendarClock,
     Cpu,
-    CreditCard,
     Landmark,
     Loader2,
     Minus,
@@ -35,19 +34,20 @@ import {
     type CheckoutApiSuccessData,
     type CheckoutPageProps,
     type DeliveryMethod,
-    type PaymentMethodCode,
+    type PaymentMethod,
 } from '@/types/storefront';
 
 const POCKET_WIFI_DEPOSIT_IDR = 500_000;
 const MIN_POCKET_WIFI_DAYS = 3;
 const MAX_DURATION_DAYS = 30;
 const DEFAULT_DURATION_DAYS = 5;
+const LAST_ORDER_STORAGE_KEY = 'javamifi_last_order';
 
 interface PaymentMethodOption {
-    value: PaymentMethodCode;
+    value: PaymentMethod;
     label: string;
     description: string;
-    icon: typeof Wallet;
+    icon: typeof Landmark;
 }
 
 interface PaymentMethodGroup {
@@ -61,7 +61,7 @@ const PAYMENT_METHOD_GROUPS: readonly PaymentMethodGroup[] = [
     {
         id: 'virtual-account',
         title: 'Virtual Account',
-        badge: 'Nomor VA tampil langsung di halaman pesanan',
+        badge: 'Nomor VA tampil langsung • Verifikasi otomatis',
         options: [
             {
                 value: 'VIRTUAL_ACCOUNT_BCA',
@@ -100,49 +100,37 @@ const PAYMENT_METHOD_GROUPS: readonly PaymentMethodGroup[] = [
         ],
     },
     {
-        id: 'ewallet',
+        id: 'e-wallet',
         title: 'E-Wallet',
+        badge: 'Popup DOKU langsung ke E-Wallet pilihan',
         options: [
             {
                 value: 'EMONEY_DANA',
                 label: 'DANA',
                 description:
-                    'Bayar cepat langsung menggunakan saldo DANA Anda.',
-                icon: Wallet,
-            },
-            {
-                value: 'EMONEY_SHOPEE_PAY',
-                label: 'ShopeePay',
-                description:
-                    'Konfirmasi pembayaran instan lewat akun ShopeePay.',
+                    'Bayar instan melalui akun DANA pada popup DOKU.',
                 icon: Wallet,
             },
             {
                 value: 'EMONEY_OVO',
                 label: 'OVO',
                 description:
-                    'Selesaikan transaksi langsung melalui aplikasi OVO.',
+                    'Bayar instan melalui aplikasi OVO pada popup DOKU.',
+                icon: Wallet,
+            },
+            {
+                value: 'EMONEY_SHOPEE_PAY',
+                label: 'ShopeePay',
+                description:
+                    'Bayar instan melalui akun ShopeePay pada popup DOKU.',
                 icon: Wallet,
             },
             {
                 value: 'EMONEY_LINKAJA',
                 label: 'LinkAja',
                 description:
-                    'Transaksi praktis menggunakan saldo LinkAja Anda.',
+                    'Bayar instan melalui aplikasi LinkAja pada popup DOKU.',
                 icon: Wallet,
-            },
-        ],
-    },
-    {
-        id: 'credit-card',
-        title: 'Kartu Kredit / Debit',
-        options: [
-            {
-                value: 'CREDIT_CARD',
-                label: 'Kartu Kredit / Debit',
-                description:
-                    'Visa / Mastercard / JCB dengan verifikasi keamanan 3D Secure.',
-                icon: CreditCard,
             },
         ],
     },
@@ -189,7 +177,7 @@ function CheckoutContent({ product }: CheckoutPageProps) {
         isDigital ? 'digital' : 'airport_pickup',
     );
     const [deliveryAddress, setDeliveryAddress] = useState('');
-    const [paymentMethod, setPaymentMethod] = useState<PaymentMethodCode>(
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
         'VIRTUAL_ACCOUNT_BCA',
     );
 
@@ -287,6 +275,19 @@ function CheckoutContent({ product }: CheckoutPageProps) {
                 );
 
                 return;
+            }
+
+            try {
+                window.localStorage.setItem(
+                    LAST_ORDER_STORAGE_KEY,
+                    JSON.stringify({
+                        order_code: payload.data.order_code,
+                        product_name: product.name,
+                        saved_at: new Date().toISOString(),
+                    }),
+                );
+            } catch {
+                // Ignore storage errors in private browsing or restricted environments.
             }
 
             router.visit(orderStatusRoute.url(payload.data.order_code));
@@ -970,7 +971,13 @@ function CheckoutContent({ product }: CheckoutPageProps) {
                                             )}
                                         </div>
 
-                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div
+                                            className={cn(
+                                                'grid grid-cols-1 gap-3',
+                                                group.options.length > 1 &&
+                                                    'sm:grid-cols-2',
+                                            )}
+                                        >
                                             {group.options.map((option) => {
                                                 const Icon = option.icon;
                                                 const isSelected =

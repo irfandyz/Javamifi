@@ -21,10 +21,10 @@ import {
     Wallet,
     Wifi,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Reveal } from '@/components/storefront/reveal';
-import { StatusBadge } from '@/components/storefront/status-badge';
 import GuestLayout from '@/layouts/guest-layout';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import { status as orderStatusApi } from '@/routes/api/v1/orders';
@@ -40,6 +40,12 @@ import {
 } from '@/types/storefront';
 
 const POLL_INTERVAL_MS = 4000;
+
+declare global {
+    interface Window {
+        loadJokulCheckout?: (paymentUrl: string) => void;
+    }
+}
 
 const paymentExpiryFormatter = new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
@@ -179,13 +185,24 @@ function StepCircle({
 function OrderStatusContent({
     order: initialOrder,
     orderCode,
+    dokuCheckoutScriptUrl,
 }: OrderStatusPageProps) {
     const [order, setOrder] = useState<OrderStatusPayload | null>(initialOrder);
     const [pollError, setPollError] = useState<string | null>(null);
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const [isDokuScriptLoading, setIsDokuScriptLoading] = useState(false);
     const [copiedField, setCopiedField] = useState<'va' | 'amount' | null>(
         null,
     );
+    const copyTimeoutRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (copyTimeoutRef.current !== null) {
+                window.clearTimeout(copyTimeoutRef.current);
+            }
+        };
+    }, []);
 
     useEffect(() => {
         setOrder(initialOrder);
@@ -195,6 +212,72 @@ function OrderStatusContent({
         order?.payment_status === 'PENDING'
             ? (order.payment_details?.payment_url ?? null)
             : null;
+    const isCheckoutPopupPending =
+        order?.payment_status === 'PENDING' &&
+        order.payment_details?.mode === 'checkout_popup' &&
+        Boolean(pendingPaymentUrl);
+
+    useEffect(() => {
+        if (!isCheckoutPopupPending || !dokuCheckoutScriptUrl) {
+            return;
+        }
+
+        if (typeof window.loadJokulCheckout === 'function') {
+            setIsDokuScriptLoading(false);
+
+            return;
+        }
+
+        const existingScript = document.querySelector<HTMLScriptElement>(
+            `script[src="${dokuCheckoutScriptUrl}"]`,
+        );
+
+        const handleLoad = () => {
+            setIsDokuScriptLoading(false);
+        };
+
+        const handleError = () => {
+            setIsDokuScriptLoading(false);
+        };
+
+        if (existingScript) {
+            setIsDokuScriptLoading(true);
+            existingScript.addEventListener('load', handleLoad);
+            existingScript.addEventListener('error', handleError);
+
+            return () => {
+                existingScript.removeEventListener('load', handleLoad);
+                existingScript.removeEventListener('error', handleError);
+            };
+        }
+
+        setIsDokuScriptLoading(true);
+        const script = document.createElement('script');
+        script.src = dokuCheckoutScriptUrl;
+        script.async = true;
+        script.addEventListener('load', handleLoad);
+        script.addEventListener('error', handleError);
+        document.head.appendChild(script);
+
+        return () => {
+            script.removeEventListener('load', handleLoad);
+            script.removeEventListener('error', handleError);
+        };
+    }, [isCheckoutPopupPending, dokuCheckoutScriptUrl]);
+
+    const handleOpenDokuCheckout = () => {
+        if (!pendingPaymentUrl) {
+            return;
+        }
+
+        if (typeof window.loadJokulCheckout === 'function') {
+            window.loadJokulCheckout(pendingPaymentUrl);
+
+            return;
+        }
+
+        window.open(pendingPaymentUrl, '_blank', 'noopener,noreferrer');
+    };
 
     const isPollingActive = shouldContinuePolling(order);
 
@@ -251,17 +334,21 @@ function OrderStatusContent({
     }, [isPollingActive, fetchLatestStatus]);
 
     const handleCopyText = async (value: string, field: 'va' | 'amount') => {
-        try {
-            await navigator.clipboard.writeText(value);
-            setCopiedField(field);
-            window.setTimeout(() => {
-                setCopiedField((current) =>
-                    current === field ? null : current,
-                );
-            }, 2200);
-        } catch {
+        const copied = await copyTextToClipboard(value);
+
+        if (!copied) {
             setCopiedField(null);
+
+            return;
         }
+
+        setCopiedField(field);
+        if (copyTimeoutRef.current !== null) {
+            window.clearTimeout(copyTimeoutRef.current);
+        }
+        copyTimeoutRef.current = window.setTimeout(() => {
+            setCopiedField((current) => (current === field ? null : current));
+        }, 2200);
     };
 
     if (!order) {
@@ -320,6 +407,11 @@ function OrderStatusContent({
     const isEsim = order.product_type === 'esim';
     const isJavasim = order.product_type === 'javasim';
     const isPackageOrder = isEsim || isJavasim;
+    const normalizedPaymentMethod =
+        order.payment_method?.toUpperCase().trim() ?? '';
+    const isQrisPayment = normalizedPaymentMethod === 'QRIS';
+    const isEwalletPayment = normalizedPaymentMethod.startsWith('EMONEY_');
+    const paymentMethodLabel = getPaymentMethodLabel(order.payment_method);
     const stepper = getStepperStates(order);
 
     const steps: {
@@ -428,26 +520,13 @@ function OrderStatusContent({
                 {/* Header Status Card */}
                 <Reveal variant="up" delayMs={0}>
                     <div className="mt-5 rounded-2xl border border-t-2 border-slate-200 border-t-amber-400 bg-white p-6 shadow-xs sm:p-7">
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
-                                    Detail Status Pesanan
-                                </p>
-                                <h1 className="mt-1 font-mono text-xl font-semibold tracking-wider text-slate-900 tabular-nums sm:text-2xl">
-                                    {order.order_code}
-                                </h1>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                                <StatusBadge
-                                    status={order.payment_status}
-                                    label={`Bayar: ${order.payment_status}`}
-                                />
-                                <StatusBadge
-                                    status={order.fulfillment_status}
-                                    label={`Proses: ${order.fulfillment_status}`}
-                                />
-                            </div>
+                        <div>
+                            <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase">
+                                Detail Status Pesanan
+                            </p>
+                            <h1 className="mt-1 font-mono text-xl font-semibold tracking-wider text-slate-900 tabular-nums sm:text-2xl">
+                                {order.order_code}
+                            </h1>
                         </div>
 
                         {/* 3-Step Horizontal Stepper */}
@@ -649,15 +728,14 @@ function OrderStatusContent({
                                                         className="h-5 w-5"
                                                         aria-hidden="true"
                                                     />
-                                                ) : order.payment_method ===
-                                                  'CREDIT_CARD' ? (
-                                                    <CreditCard
+                                                ) : isQrisPayment ? (
+                                                    <QrCode
                                                         className="h-5 w-5"
                                                         aria-hidden="true"
                                                     />
-                                                ) : order.payment_method ===
-                                                  'QRIS' ? (
-                                                    <QrCode
+                                                ) : normalizedPaymentMethod ===
+                                                  'CREDIT_CARD' ? (
+                                                    <CreditCard
                                                         className="h-5 w-5"
                                                         aria-hidden="true"
                                                     />
@@ -670,12 +748,14 @@ function OrderStatusContent({
                                             </span>
                                             <div>
                                                 <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-                                                    Instruksi Pembayaran
+                                                    {isEwalletPayment
+                                                        ? `Bayar dengan ${paymentMethodLabel}`
+                                                        : isQrisPayment
+                                                          ? 'Bayar dengan QRIS'
+                                                          : 'Instruksi Pembayaran'}
                                                 </h2>
                                                 <p className="text-xs text-slate-500">
-                                                    {getPaymentMethodLabel(
-                                                        order.payment_method,
-                                                    )}
+                                                    {paymentMethodLabel}
                                                 </p>
                                             </div>
                                         </div>
@@ -895,35 +975,181 @@ function OrderStatusContent({
                                     ) : order.payment_details?.mode ===
                                           'checkout_popup' &&
                                       pendingPaymentUrl ? (
-                                        /* Mode 2: Direct Payment Tab (E-Wallet & Credit Card) */
-                                        <div className="mt-5 space-y-3">
-                                            <a
-                                                href={pendingPaymentUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-sky-600 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none sm:w-auto"
-                                            >
-                                                <span>
-                                                    Lanjutkan Pembayaran via{' '}
-                                                    {getPaymentMethodLabel(
-                                                        order.payment_method,
-                                                    )}
-                                                </span>
-                                                <ExternalLink
-                                                    className="h-4 w-4 shrink-0"
-                                                    aria-hidden="true"
-                                                />
-                                            </a>
+                                        isQrisPayment ? (
+                                            /* Mode 2a: DOKU QRIS Popup */
+                                            <div className="mt-5 space-y-4">
+                                                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 sm:p-5">
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-700 text-white">
+                                                            <QrCode
+                                                                className="h-5 w-5"
+                                                                aria-hidden="true"
+                                                            />
+                                                        </span>
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="text-sm font-semibold text-slate-900">
+                                                                Bayar dengan
+                                                                QRIS
+                                                            </p>
+                                                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                                                Scan kode QR
+                                                                menggunakan
+                                                                GoPay, OVO,
+                                                                DANA, ShopeePay,
+                                                                BCA Mobile,
+                                                                Livin&apos;,
+                                                                BRImo &amp;
+                                                                aplikasi QRIS
+                                                                lainnya.
+                                                            </p>
+                                                        </div>
+                                                    </div>
 
-                                            <p className="text-xs leading-relaxed text-slate-600">
-                                                Halaman pembayaran dibuka di tab
-                                                baru agar proses otorisasi aman.
-                                                Setelah selesai membayar,
-                                                kembali ke halaman ini—status
-                                                pesanan akan diperbarui
-                                                otomatis.
-                                            </p>
-                                        </div>
+                                                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                                                        <button
+                                                            type="button"
+                                                            onClick={
+                                                                handleOpenDokuCheckout
+                                                            }
+                                                            disabled={
+                                                                isDokuScriptLoading
+                                                            }
+                                                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-sky-600 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto"
+                                                        >
+                                                            {isDokuScriptLoading ? (
+                                                                <Loader2
+                                                                    className="h-4 w-4 shrink-0 animate-spin"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            ) : (
+                                                                <QrCode
+                                                                    className="h-4 w-4 shrink-0"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            )}
+                                                            <span>
+                                                                Tampilkan QRIS
+                                                                Pembayaran
+                                                            </span>
+                                                        </button>
+
+                                                        <a
+                                                            href={
+                                                                pendingPaymentUrl
+                                                            }
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 underline-offset-2 hover:text-sky-600 hover:underline"
+                                                        >
+                                                            <span>
+                                                                Buka di tab baru
+                                                            </span>
+                                                            <ExternalLink
+                                                                className="h-3.5 w-3.5"
+                                                                aria-hidden="true"
+                                                            />
+                                                        </a>
+                                                    </div>
+                                                </div>
+
+                                                <p className="text-xs leading-relaxed text-slate-600">
+                                                    Kode QR DOKU akan terbuka
+                                                    pada popup di layar ini.
+                                                    Setelah pembayaran berhasil,
+                                                    status pesanan akan
+                                                    diperbarui secara otomatis.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            /* Mode 2b: E-Wallet / DOKU Checkout Popup */
+                                            <div className="mt-5 space-y-4">
+                                                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 sm:p-5">
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-700 text-white">
+                                                            <Wallet
+                                                                className="h-5 w-5"
+                                                                aria-hidden="true"
+                                                            />
+                                                        </span>
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="text-sm font-semibold text-slate-900">
+                                                                Bayar dengan{' '}
+                                                                {
+                                                                    paymentMethodLabel
+                                                                }
+                                                            </p>
+                                                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                                                Selesaikan
+                                                                otorisasi
+                                                                pembayaran
+                                                                langsung melalui
+                                                                akun{' '}
+                                                                {
+                                                                    paymentMethodLabel
+                                                                }{' '}
+                                                                Anda pada popup
+                                                                DOKU.
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                                                        <button
+                                                            type="button"
+                                                            onClick={
+                                                                handleOpenDokuCheckout
+                                                            }
+                                                            disabled={
+                                                                isDokuScriptLoading
+                                                            }
+                                                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-sky-600 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto"
+                                                        >
+                                                            {isDokuScriptLoading ? (
+                                                                <Loader2
+                                                                    className="h-4 w-4 shrink-0 animate-spin"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            ) : (
+                                                                <Wallet
+                                                                    className="h-4 w-4 shrink-0"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            )}
+                                                            <span>
+                                                                Lanjutkan
+                                                                Pembayaran
+                                                            </span>
+                                                        </button>
+
+                                                        <a
+                                                            href={
+                                                                pendingPaymentUrl
+                                                            }
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 underline-offset-2 hover:text-sky-600 hover:underline"
+                                                        >
+                                                            <span>
+                                                                Buka di tab baru
+                                                            </span>
+                                                            <ExternalLink
+                                                                className="h-3.5 w-3.5"
+                                                                aria-hidden="true"
+                                                            />
+                                                        </a>
+                                                    </div>
+                                                </div>
+
+                                                <p className="text-xs leading-relaxed text-slate-600">
+                                                    Popup pembayaran DOKU akan
+                                                    terbuka langsung ke kanal{' '}
+                                                    {paymentMethodLabel}.
+                                                    Setelah pembayaran berhasil,
+                                                    status pesanan akan
+                                                    diperbarui secara otomatis.
+                                                </p>
+                                            </div>
+                                        )
                                     ) : (
                                         <p className="mt-5 text-sm leading-relaxed text-slate-600">
                                             Menunggu konfirmasi pembayaran dari

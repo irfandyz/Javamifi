@@ -2,18 +2,18 @@ export type ProductType = 'esim' | 'pocket_wifi' | 'javasim';
 export type RegionScope = 'single' | 'regional' | 'global';
 export type DeliveryMethod = 'digital' | 'airport_pickup' | 'home_delivery';
 export type PaymentStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'FAILED';
-export type PaymentMethodCode =
+export type PaymentMethod =
     | 'VIRTUAL_ACCOUNT_BCA'
     | 'VIRTUAL_ACCOUNT_BANK_MANDIRI'
     | 'VIRTUAL_ACCOUNT_BRI'
     | 'VIRTUAL_ACCOUNT_BNI'
     | 'VIRTUAL_ACCOUNT_BANK_PERMATA'
     | 'EMONEY_DANA'
-    | 'EMONEY_SHOPEE_PAY'
     | 'EMONEY_OVO'
-    | 'EMONEY_LINKAJA'
-    | 'CREDIT_CARD';
-export type DokuPaymentMethod = PaymentMethodCode;
+    | 'EMONEY_SHOPEE_PAY'
+    | 'EMONEY_LINKAJA';
+export type PaymentMethodCode = PaymentMethod;
+export type DokuPaymentMethod = PaymentMethod;
 export type FulfillmentStatus =
     | 'WAITING'
     | 'PROCESSING'
@@ -142,7 +142,7 @@ export interface OrderStatusPayload {
     deposit_idr: number;
     total_idr: number;
     payment_status: PaymentStatus;
-    payment_method: PaymentMethodCode | string | null;
+    payment_method: PaymentMethod | string | null;
     payment_details: OrderPaymentDetails | null;
     fulfillment_status: FulfillmentStatus;
     paid_at: string | null;
@@ -157,7 +157,7 @@ export interface OrderStatusPageProps {
 
 export interface CheckoutApiSuccessData {
     order_code: string;
-    payment_method: PaymentMethodCode | string;
+    payment_method: PaymentMethod | string;
     payment_details: OrderPaymentDetails;
     subtotal_idr: number;
     deposit_idr: number;
@@ -265,16 +265,16 @@ export function getPaymentMethodLabel(
             return 'BNI Virtual Account';
         case 'VIRTUAL_ACCOUNT_BANK_PERMATA':
             return 'Permata Virtual Account';
-        case 'QRIS':
-            return 'QRIS';
         case 'EMONEY_DANA':
             return 'DANA';
-        case 'EMONEY_SHOPEE_PAY':
-            return 'ShopeePay';
         case 'EMONEY_OVO':
             return 'OVO';
+        case 'EMONEY_SHOPEE_PAY':
+            return 'ShopeePay';
         case 'EMONEY_LINKAJA':
             return 'LinkAja';
+        case 'QRIS':
+            return 'QRIS (E-Wallet & Mobile Banking)';
         case 'CREDIT_CARD':
             return 'Kartu Kredit / Debit';
         default:

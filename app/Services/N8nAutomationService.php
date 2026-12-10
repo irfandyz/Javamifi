@@ -17,12 +17,12 @@ class N8nAutomationService
     {
         $order->loadMissing('product');
 
-        $webhookUrl = config('services.n8n.webhook_url');
         $payload = [
+            'event' => 'order_paid',
             'order_code' => $order->order_code,
             'product_type' => $order->product_type,
-            'product_name' => $order->product->name ?? '',
-            'country' => $order->product->country ?? '',
+            'product_name' => $order->product?->name ?? '',
+            'country' => $order->product?->country ?? '',
             'departure_date' => $order->departure_date->format('Y-m-d'),
             'duration_days' => $order->duration_days,
             'customer_name' => $order->customer_name,
@@ -33,6 +33,67 @@ class N8nAutomationService
             'total_idr' => $order->total_idr,
             'tracking_url' => url("/orders/{$order->order_code}"),
         ];
+
+        return $this->dispatchOutbound(
+            order: $order,
+            payload: $payload,
+            timeoutSeconds: 8,
+            failureContext: 'Failed to dispatch OrderPaid webhook to n8n.',
+        );
+    }
+
+    /**
+     * Dispatch a newly created pending order payload to n8n for payment confirmation email.
+     */
+    public function dispatchOrderCreated(Order $order): AutomationLog
+    {
+        $order->loadMissing('product');
+
+        $paymentDetails = is_array($order->payment_details) ? $order->payment_details : [];
+
+        $payload = [
+            'event' => 'order_created',
+            'order_code' => $order->order_code,
+            'product_type' => $order->product_type,
+            'product_name' => $order->product?->name ?? '',
+            'country' => $order->product?->country ?? '',
+            'departure_date' => $order->departure_date->format('Y-m-d'),
+            'duration_days' => $order->duration_days,
+            'customer_name' => $order->customer_name,
+            'customer_email' => $order->customer_email,
+            'customer_whatsapp' => $order->customer_whatsapp,
+            'delivery_method' => $order->delivery_method,
+            'delivery_address' => $order->delivery_address,
+            'subtotal_idr' => $order->subtotal_idr,
+            'deposit_idr' => $order->deposit_idr,
+            'total_idr' => $order->total_idr,
+            'payment_method' => $order->payment_method,
+            'va_number' => $paymentDetails['va_number'] ?? null,
+            'payment_url' => $paymentDetails['payment_url'] ?? null,
+            'expired_at' => $paymentDetails['expired_at'] ?? null,
+            'tracking_url' => url("/orders/{$order->order_code}"),
+        ];
+
+        return $this->dispatchOutbound(
+            order: $order,
+            payload: $payload,
+            timeoutSeconds: 5,
+            failureContext: 'Failed to dispatch OrderCreated webhook to n8n.',
+        );
+    }
+
+    /**
+     * Send an outbound payload to the configured n8n webhook and record an audit log.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function dispatchOutbound(
+        Order $order,
+        array $payload,
+        int $timeoutSeconds,
+        string $failureContext,
+    ): AutomationLog {
+        $webhookUrl = config('services.n8n.webhook_url');
 
         if (! is_string($webhookUrl) || trim($webhookUrl) === '') {
             return AutomationLog::query()->create([
@@ -48,7 +109,7 @@ class N8nAutomationService
         }
 
         try {
-            $response = Http::timeout(8)
+            $response = Http::timeout($timeoutSeconds)
                 ->acceptJson()
                 ->post($webhookUrl, $payload);
 
@@ -65,7 +126,7 @@ class N8nAutomationService
                 'error_message' => $isSuccess ? null : "n8n webhook responded with HTTP {$response->status()}.",
             ]);
         } catch (Throwable $exception) {
-            Log::warning('Failed to dispatch OrderPaid webhook to n8n.', [
+            Log::warning($failureContext, [
                 'order_code' => $order->order_code,
                 'endpoint' => $webhookUrl,
                 'error' => $exception->getMessage(),

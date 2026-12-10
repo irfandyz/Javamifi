@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import AdminLayout from '@/layouts/admin-layout';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import type {
     AdminAutomationLogItem,
     AdminAutomationLogsIndexProps,
@@ -298,18 +299,21 @@ export default function AdminAutomationLogsIndex({
             return;
         }
 
-        try {
-            await navigator.clipboard.writeText(formattedPayload);
-            setCopiedJson(true);
-            if (copyJsonTimeoutRef.current !== null) {
-                window.clearTimeout(copyJsonTimeoutRef.current);
-            }
-            copyJsonTimeoutRef.current = window.setTimeout(() => {
-                setCopiedJson(false);
-            }, 2000);
-        } catch {
+        const copied = await copyTextToClipboard(formattedPayload);
+
+        if (!copied) {
             setCopiedJson(false);
+
+            return;
         }
+
+        setCopiedJson(true);
+        if (copyJsonTimeoutRef.current !== null) {
+            window.clearTimeout(copyJsonTimeoutRef.current);
+        }
+        copyJsonTimeoutRef.current = window.setTimeout(() => {
+            setCopiedJson(false);
+        }, 2000);
     };
 
     const summaryCards = [

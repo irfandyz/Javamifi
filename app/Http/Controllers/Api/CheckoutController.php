@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StoreCheckoutRequest;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\N8nAutomationService;
 use App\Services\OrderPricingService;
 use App\Services\PaymentGatewayService;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,7 @@ class CheckoutController extends Controller
     public function __construct(
         private readonly OrderPricingService $orderPricingService,
         private readonly PaymentGatewayService $paymentGatewayService,
+        private readonly N8nAutomationService $n8nAutomationService,
     ) {}
 
     /**
@@ -97,6 +99,15 @@ class CheckoutController extends Controller
             'payment_details' => $paymentDetails,
             'snap_token' => $payment['payment_url'] ?? $payment['va_number'],
         ]);
+
+        try {
+            $this->n8nAutomationService->dispatchOrderCreated($order);
+        } catch (Throwable $exception) {
+            Log::warning('Unexpected error while dispatching OrderCreated webhook to n8n.', [
+                'order_code' => $order->order_code,
+                'error' => $exception->getMessage(),
+            ]);
+        }
 
         return response()->json([
             'status' => 'success',

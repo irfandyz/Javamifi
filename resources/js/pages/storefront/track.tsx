@@ -3,21 +3,81 @@ import {
     AlertCircle,
     ArrowLeft,
     ArrowRight,
+    History,
     Loader2,
     PackageSearch,
     ShieldCheck,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Reveal } from '@/components/storefront/reveal';
 import GuestLayout from '@/layouts/guest-layout';
 import { home } from '@/routes';
 import { status as orderStatusApi } from '@/routes/api/v1/orders';
-import { show as orderStatusRoute } from '@/routes/storefront/orders';
+import { show as storefrontOrderShow } from '@/routes/storefront/orders';
+
+const LAST_ORDER_STORAGE_KEY = 'javamifi_last_order';
+
+interface StoredLastOrder {
+    order_code: string;
+    product_name: string;
+    saved_at?: string;
+}
+
+function readStoredLastOrder(): StoredLastOrder | null {
+    if (typeof window === 'undefined') {
+        return null;
+    }
+
+    try {
+        const raw = window.localStorage.getItem(LAST_ORDER_STORAGE_KEY);
+        if (!raw) {
+            return null;
+        }
+
+        const parsed: unknown = JSON.parse(raw);
+        if (
+            typeof parsed !== 'object' ||
+            parsed === null ||
+            !('order_code' in parsed) ||
+            typeof parsed.order_code !== 'string'
+        ) {
+            return null;
+        }
+
+        const orderCode = parsed.order_code.trim();
+        if (!orderCode) {
+            return null;
+        }
+
+        const productName =
+            'product_name' in parsed && typeof parsed.product_name === 'string'
+                ? parsed.product_name.trim()
+                : '';
+
+        const savedAt =
+            'saved_at' in parsed && typeof parsed.saved_at === 'string'
+                ? parsed.saved_at
+                : undefined;
+
+        return {
+            order_code: orderCode,
+            product_name: productName,
+            saved_at: savedAt,
+        };
+    } catch {
+        return null;
+    }
+}
 
 export default function StorefrontTrack() {
     const [orderCode, setOrderCode] = useState('');
     const [isChecking, setIsChecking] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [lastOrder, setLastOrder] = useState<StoredLastOrder | null>(null);
+
+    useEffect(() => {
+        setLastOrder(readStoredLastOrder());
+    }, []);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -43,7 +103,7 @@ export default function StorefrontTrack() {
             });
 
             if (response.ok) {
-                router.visit(orderStatusRoute.url(normalizedCode));
+                router.visit(storefrontOrderShow.url(normalizedCode));
 
                 return;
             }
@@ -180,6 +240,46 @@ export default function StorefrontTrack() {
                                     )}
                                 </button>
                             </form>
+
+                            {lastOrder && (
+                                <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50/70 p-4">
+                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="min-w-0">
+                                            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-800">
+                                                <History
+                                                    className="h-3.5 w-3.5 shrink-0 text-sky-700"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    Pesanan terakhir dari
+                                                    perangkat ini
+                                                </span>
+                                            </p>
+                                            <p className="mt-1 font-mono text-sm font-semibold tracking-wide text-slate-900 tabular-nums">
+                                                {lastOrder.order_code}
+                                            </p>
+                                            {lastOrder.product_name && (
+                                                <p className="mt-0.5 truncate text-xs text-slate-600">
+                                                    {lastOrder.product_name}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <Link
+                                            href={storefrontOrderShow.url(
+                                                lastOrder.order_code,
+                                            )}
+                                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-700 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+                                        >
+                                            <span>Lanjutkan / Pantau</span>
+                                            <ArrowRight
+                                                className="h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                            />
+                                        </Link>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-600">
                                 <ShieldCheck

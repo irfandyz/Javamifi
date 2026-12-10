@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import AdminLayout from '@/layouts/admin-layout';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { index as automationLogsIndex } from '@/routes/admin/automation-logs';
 import { retryN8n } from '@/routes/admin/orders';
 import { show as storefrontOrderShow } from '@/routes/storefront/orders';
@@ -322,33 +323,39 @@ export default function AdminOrdersIndex({ orders }: AdminOrdersIndexProps) {
     };
 
     const handleCopyRowOrderCode = async (orderCode: string) => {
-        try {
-            await navigator.clipboard.writeText(orderCode);
-            setCopiedRowOrderCode(orderCode);
-            if (copyRowTimeoutRef.current !== null) {
-                window.clearTimeout(copyRowTimeoutRef.current);
-            }
-            copyRowTimeoutRef.current = window.setTimeout(() => {
-                setCopiedRowOrderCode(null);
-            }, 2000);
-        } catch {
+        const copied = await copyTextToClipboard(orderCode);
+
+        if (!copied) {
             setCopiedRowOrderCode(null);
+
+            return;
         }
+
+        setCopiedRowOrderCode(orderCode);
+        if (copyRowTimeoutRef.current !== null) {
+            window.clearTimeout(copyRowTimeoutRef.current);
+        }
+        copyRowTimeoutRef.current = window.setTimeout(() => {
+            setCopiedRowOrderCode(null);
+        }, 2000);
     };
 
     const handleCopyFulfillmentCode = async (code: string) => {
-        try {
-            await navigator.clipboard.writeText(code);
-            setCopiedCode(true);
-            if (copyCodeTimeoutRef.current !== null) {
-                window.clearTimeout(copyCodeTimeoutRef.current);
-            }
-            copyCodeTimeoutRef.current = window.setTimeout(() => {
-                setCopiedCode(false);
-            }, 2000);
-        } catch {
+        const copied = await copyTextToClipboard(code);
+
+        if (!copied) {
             setCopiedCode(false);
+
+            return;
         }
+
+        setCopiedCode(true);
+        if (copyCodeTimeoutRef.current !== null) {
+            window.clearTimeout(copyCodeTimeoutRef.current);
+        }
+        copyCodeTimeoutRef.current = window.setTimeout(() => {
+            setCopiedCode(false);
+        }, 2000);
     };
 
     const handleRetryN8n = (order: AdminOrderItem) => {

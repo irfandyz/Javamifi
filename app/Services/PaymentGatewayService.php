@@ -274,13 +274,17 @@ class PaymentGatewayService
                 && $response->status() === 400
                 && str_contains(strtoupper($response->body()), 'PAYMENT CHANNEL IS INACTIVE')
             ) {
-                Log::warning('DOKU Checkout payment channel is inactive; retrying with all active channels.', [
+                $environmentLabel = config('services.doku.is_production') ? 'DOKU' : 'DOKU Sandbox';
+
+                Log::warning('DOKU Checkout payment channel is inactive; aborting without channel fallback.', [
                     'order_code' => $order->order_code,
                     'payment_method' => $normalizedPaymentMethod,
                     'response' => $response->body(),
                 ]);
 
-                return $this->createCheckoutSession($order, null);
+                throw new RuntimeException(
+                    "Channel pembayaran {$normalizedPaymentMethod} belum aktif pada akun {$environmentLabel} Anda."
+                );
             }
 
             throw new RuntimeException(
