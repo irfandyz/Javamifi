@@ -1,0 +1,232 @@
+{
+    "name": "JavaMifi Connect — Order Fulfillment Automation",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "javamifi-order-paid",
+                "responseMode": "onReceived",
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-4000-8000-000000000001",
+            "name": "Webhook Order Paid",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2,
+            "position": [220, 320],
+            "webhookId": "javamifi-order-paid"
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-esim-check",
+                            "leftValue": "={{ $json.body.product_type }}",
+                            "rightValue": "esim",
+                            "operator": {
+                                "type": "string",
+                                "operation": "equals"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-0002-4000-8000-000000000002",
+            "name": "Cek Tipe Produk: eSIM vs Pocket WiFi",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [480, 320]
+        },
+        {
+            "parameters": {
+                "jsCode": "const input = $input.first().json;\nconst order = input.body ?? input;\nconst randomSegment = Math.random().toString(36).substring(2, 10).toUpperCase();\nconst fulfillmentCode = `LPA:1$rsp.javamifi.com$ACT-${randomSegment}`;\n\nreturn [\n  {\n    json: {\n      order_code: order.order_code,\n      product_type: order.product_type,\n      product_name: order.product_name,\n      country: order.country,\n      departure_date: order.departure_date,\n      duration_days: order.duration_days,\n      customer_name: order.customer_name,\n      customer_email: order.customer_email,\n      customer_whatsapp: order.customer_whatsapp,\n      delivery_method: order.delivery_method,\n      delivery_address: order.delivery_address ?? null,\n      total_idr: order.total_idr,\n      tracking_url: order.tracking_url,\n      fulfillment_code: fulfillmentCode,\n      status: 'FULFILLED'\n    }\n  }\n];"
+            },
+            "id": "a1b2c3d4-0003-4000-8000-000000000003",
+            "name": "Generate Kode LPA eSIM",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [760, 200]
+        },
+        {
+            "parameters": {
+                "fromEmail": "no-reply@javamifi.local",
+                "toEmail": "={{ $json.customer_email }}",
+                "subject": "=[JavaMifi Connect] E-Voucher Java eSIM Anda — {{ $json.order_code }}",
+                "emailFormat": "text",
+                "text": "=Halo {{ $json.customer_name }},\n\nPembayaran Anda untuk pesanan {{ $json.order_code }} telah terverifikasi.\n\nDetail Paket:\n- Produk: {{ $json.product_name }} ({{ $json.country }})\n- Tanggal Berangkat: {{ $json.departure_date }} ({{ $json.duration_days }} hari)\n- Kode Aktivasi LPA: {{ $json.fulfillment_code }}\n\nPanduan Aktivasi Instan:\n1. Buka Pengaturan > Seluler / SIM > Tambah eSIM di smartphone Anda.\n2. Pindai QR Code pada halaman status pesanan atau masukkan kode LPA di atas.\n3. Aktifkan Data Roaming setibanya di negara tujuan.\n\nLihat QR Code & lacak pesanan Anda:\n{{ $json.tracking_url }}\n\nTerima kasih telah memilih JavaMifi Connect.",
+                "options": {
+                    "appendAttribution": false
+                }
+            },
+            "id": "a1b2c3d4-0004-4000-8000-000000000004",
+            "name": "Kirim E-Voucher eSIM",
+            "type": "n8n-nodes-base.emailSend",
+            "typeVersion": 2.1,
+            "position": [1020, 200]
+        },
+        {
+            "parameters": {
+                "jsCode": "const input = $input.first().json;\nconst order = input.body ?? input;\nconst randomSegment = Math.random().toString(36).substring(2, 8).toUpperCase();\nconst prefix = order.delivery_method === 'airport_pickup' ? 'JM-CGK' : 'JM-AWB';\nconst fulfillmentCode = `${prefix}-${randomSegment}`;\n\nreturn [\n  {\n    json: {\n      order_code: order.order_code,\n      product_type: order.product_type,\n      product_name: order.product_name,\n      country: order.country,\n      departure_date: order.departure_date,\n      duration_days: order.duration_days,\n      customer_name: order.customer_name,\n      customer_email: order.customer_email,\n      customer_whatsapp: order.customer_whatsapp,\n      delivery_method: order.delivery_method,\n      delivery_address: order.delivery_address ?? null,\n      total_idr: order.total_idr,\n      tracking_url: order.tracking_url,\n      fulfillment_code: fulfillmentCode,\n      status: 'FULFILLED'\n    }\n  }\n];"
+            },
+            "id": "a1b2c3d4-0005-4000-8000-000000000005",
+            "name": "Generate Kode Booking Logistik",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [760, 440]
+        },
+        {
+            "parameters": {
+                "fromEmail": "no-reply@javamifi.local",
+                "toEmail": "={{ $json.customer_email }}",
+                "subject": "={{ '[JavaMifi Connect] ' + ($json.product_type === 'javasim' ? 'Konfirmasi Pengiriman / Pickup JavaSIM' : 'Konfirmasi Booking Pocket WiFi') + ' — ' + $json.order_code }}",
+                "emailFormat": "text",
+                "text": "={{ 'Halo ' + $json.customer_name + ',\\n\\nPembayaran Anda untuk pesanan ' + $json.order_code + ' telah terverifikasi dan tim operasional kami sedang menyiapkan ' + ($json.product_type === 'javasim' ? 'kartu fisik JavaSIM (Physical SIM)' : 'unit modem Pocket WiFi') + ' Anda.\\n\\nDetail Logistik:\\n- Produk: ' + $json.product_name + ' (' + $json.country + ')\\n- Tanggal Berangkat: ' + $json.departure_date + ' (' + $json.duration_days + ' hari)\\n- Metode: ' + $json.delivery_method + '\\n- Kode Booking / Resi: ' + $json.fulfillment_code + '\\n\\nCatatan:\\n- Airport Pickup: Tunjukkan kode booking di Booth JavaMifi Bandara Soekarno-Hatta (24 Jam).\\n- Home Delivery: Kurir akan mengirimkan ' + ($json.product_type === 'javasim' ? 'kartu fisik JavaSIM' : 'unit') + ' pada H-1 keberangkatan.\\n' + ($json.product_type === 'javasim' ? '- JavaSIM (Physical SIM) bersifat prabayar beli putus — pasang langsung di slot SIM ponsel saat mendarat tanpa pengembalian kartu.\\n' : '- Deposit Rp 500.000 akan dikembalikan penuh setelah unit modem dikembalikan dalam kondisi baik.\\n') + '\\nPantau status pesanan Anda:\\n' + $json.tracking_url + '\\n\\nTerima kasih telah memilih JavaMifi Connect.' }}",
+                "options": {
+                    "appendAttribution": false
+                }
+            },
+            "id": "a1b2c3d4-0006-4000-8000-000000000006",
+            "name": "Notifikasi Operasional & Pelanggan",
+            "type": "n8n-nodes-base.emailSend",
+            "typeVersion": 2.1,
+            "position": [1020, 440]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "={{ ($('Webhook Order Paid').item.json.body.tracking_url || 'http://localhost:8000/orders/x').replace(/\\/orders\\/.*$/, '') + '/api/v1/webhooks/n8n-callback' }}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "name": "X-N8N-Webhook-Secret",
+                            "value": "javamifi-super-secret-2026"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "specifyBody": "keypair",
+                "bodyParameters": {
+                    "parameters": [
+                        {
+                            "name": "order_code",
+                            "value": "={{ $json.order_code || $('Webhook Order Paid').item.json.body.order_code }}"
+                        },
+                        {
+                            "name": "fulfillment_code",
+                            "value": "={{ $json.fulfillment_code || ($('Webhook Order Paid').item.json.body.product_type === 'esim' ? $('Generate Kode LPA eSIM').item.json.fulfillment_code : $('Generate Kode Booking Logistik').item.json.fulfillment_code) }}"
+                        },
+                        {
+                            "name": "status",
+                            "value": "FULFILLED"
+                        }
+                    ]
+                },
+                "options": {
+                    "timeout": 10000
+                }
+            },
+            "id": "a1b2c3d4-0007-4000-8000-000000000007",
+            "name": "Callback ke Laravel",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [1300, 320]
+        }
+    ],
+    "pinData": {},
+    "connections": {
+        "Webhook Order Paid": {
+            "main": [
+                [
+                    {
+                        "node": "Cek Tipe Produk: eSIM vs Pocket WiFi",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Cek Tipe Produk: eSIM vs Pocket WiFi": {
+            "main": [
+                [
+                    {
+                        "node": "Generate Kode LPA eSIM",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Generate Kode Booking Logistik",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generate Kode LPA eSIM": {
+            "main": [
+                [
+                    {
+                        "node": "Kirim E-Voucher eSIM",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Kirim E-Voucher eSIM": {
+            "main": [
+                [
+                    {
+                        "node": "Callback ke Laravel",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generate Kode Booking Logistik": {
+            "main": [
+                [
+                    {
+                        "node": "Notifikasi Operasional & Pelanggan",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Notifikasi Operasional & Pelanggan": {
+            "main": [
+                [
+                    {
+                        "node": "Callback ke Laravel",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": false,
+    "settings": {
+        "executionOrder": "v1"
+    },
+    "versionId": "1",
+    "meta": {
+        "templateCredsSetupCompleted": false
+    },
+    "tags": []
+}
